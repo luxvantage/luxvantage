@@ -96,7 +96,9 @@ export function expectedGoals(state: GameState, home: Lineup, away: Lineup, neut
   const midDiff = h.mid - a.mid;
   const lh = MATCH.baseGoals * Math.exp(MATCH.strengthFactor * (h.att - a.def) + MATCH.midfieldFactor * midDiff) * (neutral ? 1 : MATCH.homeAdvantage);
   const la = MATCH.baseGoals * Math.exp(MATCH.strengthFactor * (a.att - h.def) - MATCH.midfieldFactor * midDiff) * (neutral ? 1 : MATCH.awayFactor);
-  return { lh: clamp(lh, 0.15, 6), la: clamp(la, 0.15, 6), h, a };
+  // soften mismatches: big favourites still win, but 9-0s should be very rare
+  const soft = (l: number) => (l > 2.4 ? 2.4 + (l - 2.4) * 0.35 : l);
+  return { lh: clamp(soft(lh), 0.15, 4.2), la: clamp(soft(la), 0.15, 4.2), h, a };
 }
 
 /**

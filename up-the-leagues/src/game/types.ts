@@ -137,6 +137,8 @@ export interface Club {
   trophies: { season: number; name: string }[];
   /** user-designed badge (PNG data URL), used instead of the generated crest */
   customBadge?: string;
+  /** the user's buildable ground (stadium builder); capacity mirrors into stadium.capacity */
+  ground?: import('./stadium').Stadium;
 }
 
 export interface Manager {
@@ -147,6 +149,64 @@ export interface Manager {
   formation: FormationId;
   isUser: boolean;
   born: number;
+}
+
+export type Mentality = 'defensive' | 'cautious' | 'balanced' | 'positive' | 'attacking';
+export type Pressing = 'low' | 'medium' | 'high';
+export type Tempo = 'slow' | 'normal' | 'fast';
+export type PassingStyle = 'short' | 'mixed' | 'direct';
+export type DefLine = 'deep' | 'normal' | 'high';
+
+export interface TeamInstructions {
+  mentality: Mentality;
+  pressing: Pressing;
+  tempo: Tempo;
+  passing: PassingStyle;
+  line: DefLine;
+}
+
+export interface SetPieces {
+  captain: number | null;
+  penalties: number | null;
+  freeKicks: number | null;
+  corners: number | null;
+}
+
+/** The human manager's team selection and instructions. */
+export interface UserTactics {
+  formation: FormationId;
+  instructions: TeamInstructions;
+  /** player id per formation slot, -1 = empty */
+  starters: number[];
+  bench: number[];
+  setPieces: SetPieces;
+}
+
+export interface TeamMatchStats {
+  possession: number;
+  shots: number;
+  onTarget: number;
+  xg: number;
+  passes: number;
+  passesCompleted: number;
+  tackles: number;
+  fouls: number;
+  corners: number;
+  offsides: number;
+  saves: number;
+}
+
+export interface PlayerMatchStats {
+  passes: number;
+  passesCompleted: number;
+  shots: number;
+  onTarget: number;
+  tackles: number;
+  interceptions: number;
+  dribbles: number;
+  keyPasses: number;
+  saves: number;
+  fouls: number;
 }
 
 export type FormationId = '4-4-2' | '4-3-3' | '4-2-3-1' | '3-5-2' | '3-4-3' | '5-3-2' | '4-1-4-1' | '4-5-1';
@@ -191,6 +251,12 @@ export interface MatchResult {
   shots?: { h: number; a: number };
   possession?: number; // home %
   lineups?: { home: number[]; away: number[] };
+  /** full stats (watched matches only) */
+  stats?: { h: TeamMatchStats; a: TeamMatchStats };
+  playerStats?: Record<number, PlayerMatchStats>;
+  subs?: { minute: number; clubId: number; offId: number; onId: number }[];
+  /** true if played in the event engine */
+  engine?: boolean;
 }
 
 export interface Fixture {
@@ -292,4 +358,6 @@ export interface GameState {
   /** phase marker: set to true once seasonEnd processed and before the July rollover */
   offseason: boolean;
   lastMatchdaySummary: { day: number; fixtureIds: number[] } | null;
+  /** the human manager's selection and tactics (created on first use) */
+  userTactics?: UserTactics;
 }

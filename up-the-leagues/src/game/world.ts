@@ -1,3 +1,4 @@
+import { grassrootsStadium } from './stadium';
 import { CLUBS_PER_TIER, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { FORMATION_IDS } from './formations';
 import { clubSuffix, nickname, personName, stadiumName, townName } from './names';
@@ -207,8 +208,13 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
   const state = opts.world ?? createWorld({ seed: opts.seed });
   const clubId = opts.clubId ?? state.leagues[TIER_COUNT - 1].clubIds[0];
   setUserClub(state, clubId, opts.managerName);
-  startSeason(state);
   const club = state.clubs[clubId];
+  // a bottom-tier start means a grassroots ground: a railing round a muddy pitch, about 300 fans
+  if (club.tier === TIER_COUNT - 1) {
+    club.ground = grassrootsStadium(club.name);
+    club.stadium.capacity = 300;
+  }
+  startSeason(state);
   addMessage(state, {
     from: 'Chairman',
     category: 'board',

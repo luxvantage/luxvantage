@@ -19,16 +19,6 @@ export async function continueGame(push: Push) {
   }
 }
 
-/** Play today's matches (the user's match is quick-simulated) and show the results. Autosaves. */
-export async function playMatchday(push: Push) {
-  const s = store.state!;
-  const day = s.day;
-  processDay(s);
-  store.bump();
-  push({ type: 'results', day });
-  await store.save();
-}
-
 /** Simulate until the end of the season with no input. */
 export async function holiday(push: Push, onProgress?: (label: string) => void) {
   const s = store.state!;

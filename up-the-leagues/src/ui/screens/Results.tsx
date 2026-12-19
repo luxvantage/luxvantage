@@ -74,7 +74,22 @@ export function MatchReport({ state, f }: { state: GameState; f: Fixture }) {
         )}
         {motm && <div className="motm">⭐ Player of the match: <strong>{motm.first} {motm.last}</strong> ({r.ratings?.[motm.id]?.toFixed(1)})</div>}
       </Card>
-      {r.xg && (
+      {r.stats ? (
+        <Card title="Match stats">
+          <StatLine label="Possession" h={r.stats.h.possession} a={r.stats.a.possession} suffix="%" />
+          <StatLine label="Shots" h={r.stats.h.shots} a={r.stats.a.shots} />
+          <StatLine label="On target" h={r.stats.h.onTarget} a={r.stats.a.onTarget} />
+          <StatLine label="xG" h={r.stats.h.xg} a={r.stats.a.xg} decimals={2} />
+          <StatLine label="Passes" h={r.stats.h.passes} a={r.stats.a.passes} />
+          <StatLine label="Pass accuracy" h={Math.round((r.stats.h.passesCompleted / Math.max(1, r.stats.h.passes)) * 100)} a={Math.round((r.stats.a.passesCompleted / Math.max(1, r.stats.a.passes)) * 100)} suffix="%" />
+          <StatLine label="Tackles" h={r.stats.h.tackles} a={r.stats.a.tackles} />
+          <StatLine label="Saves" h={r.stats.h.saves} a={r.stats.a.saves} />
+          <StatLine label="Fouls" h={r.stats.h.fouls} a={r.stats.a.fouls} />
+          <StatLine label="Corners" h={r.stats.h.corners} a={r.stats.a.corners} />
+          <StatLine label="Offsides" h={r.stats.h.offsides} a={r.stats.a.offsides} />
+          {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}</p>}
+        </Card>
+      ) : r.xg && (
         <Card title="Match stats">
           <StatLine label="Possession" h={r.possession ?? 50} a={100 - (r.possession ?? 50)} suffix="%" />
           {r.shots && <StatLine label="Shots" h={r.shots.h} a={r.shots.a} />}
@@ -82,18 +97,31 @@ export function MatchReport({ state, f }: { state: GameState; f: Fixture }) {
           {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}</p>}
         </Card>
       )}
+      {r.subs && r.subs.length > 0 && (
+        <Card title="Substitutions">
+          <div className="rep-events">
+            <div>{r.subs.filter((x) => x.clubId === f.home).map((x, i) => <div key={i} className="small-text">⇄ {x.minute}' {name(x.onId)} for {name(x.offId)}</div>)}</div>
+            <div className="right">{r.subs.filter((x) => x.clubId === f.away).map((x, i) => <div key={i} className="small-text">{name(x.onId)} for {name(x.offId)} {x.minute}' ⇄</div>)}</div>
+          </div>
+        </Card>
+      )}
       {r.lineups && r.ratings && (
         <Card title="Player ratings">
           <div className="ratings-cols">
             {[lineup(r.lineups.home), lineup(r.lineups.away)].map((ps, side) => (
               <div key={side}>
-                {ps.map((p) => (
-                  <div key={p.id} className="rating-line">
-                    <span>{p.first[0]}. {p.last}</span>
-                    {r.ratings![p.id] !== undefined ? <Ovr value={r.ratings![p.id] * 10} small /> : <span className="muted">–</span>}
-                    <b>{r.ratings![p.id]?.toFixed(1) ?? ''}</b>
-                  </div>
-                ))}
+                {ps.map((p) => {
+                  const ps2 = r.playerStats?.[p.id];
+                  const goals = r.goals.filter((g) => g.scorerId === p.id && !g.ownGoal).length;
+                  const assists = r.goals.filter((g) => g.assistId === p.id).length;
+                  return (
+                    <div key={p.id} className={`rating-line ${r.motm === p.id ? 'is-motm' : ''}`} title={ps2 ? `Passes ${ps2.passesCompleted}/${ps2.passes} · shots ${ps2.shots} · tackles ${ps2.tackles}` : ''}>
+                      <span>{r.subs?.some((x) => x.onId === p.id) ? '↑ ' : ''}{p.first[0]}. {p.last}{goals > 0 && <i className="rl-g"> {'⚽'.repeat(goals)}</i>}{assists > 0 && <i className="rl-a"> {'🅰'.repeat(assists)}</i>}</span>
+                      {r.ratings![p.id] !== undefined ? <Ovr value={r.ratings![p.id] * 10} small /> : <span className="muted">–</span>}
+                      <b>{r.ratings![p.id]?.toFixed(1) ?? ''}</b>
+                    </div>
+                  );
+                })}
               </div>
             ))}
           </div>

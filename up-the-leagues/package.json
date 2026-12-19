@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "balance": "tsx scripts/balance.ts"
+    "balance": "tsx scripts/balance.ts",
+    "calibrate": "tsx scripts/calibrate.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

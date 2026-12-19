@@ -21,6 +21,8 @@ import { CupScreen } from './screens/Cup';
 import { HistoryScreen } from './screens/History';
 import { SavesScreen } from './screens/Saves';
 import { PlayersScreen } from './screens/Players';
+import { MatchViewerScreen } from './match/MatchViewer';
+import { PreMatchScreen } from './match/PreMatch';
 
 export function App() {
   useStoreVersion();
@@ -56,6 +58,9 @@ function renderScreen(s: Screen) {
     case 'saves': return <SavesScreen />;
     case 'players': return <PlayersScreen />;
     case 'message': return <MessageScreen id={s.id} />;
+    case 'prematch': return <PreMatchScreen />;
+    case 'match': return <MatchViewerScreen />;
+    case 'tactics': return <TacticsScreen />;
   }
 }
 
@@ -76,6 +81,7 @@ function Shell() {
   const club = state.clubs[state.userClubId];
   const top = nav.stack[nav.stack.length - 1];
   const unread = unreadCount(state);
+  if (top?.type === 'match') return <div className="shell match-shell"><MatchViewerScreen /></div>;
   return (
     <div className="shell">
       <header className="topbar">

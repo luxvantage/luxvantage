@@ -8,6 +8,7 @@ import { emptyStats, generatePlayer } from './playerGen';
 import { simulateQuick, type SimOutput } from './quicksim';
 import { Rng, clamp } from './rng';
 import { autoSelect, type Lineup } from './squad';
+import { userLineup } from './tactics';
 import { buildTable, leagueTable } from './table';
 import type { CalendarEvent, Fixture, GameState, Player, Position, SeasonSummary, TableRow } from './types';
 
@@ -86,6 +87,8 @@ function drawCupRound(state: GameState, rng: Rng, round: number, clubIds: number
 }
 
 export function getLineup(state: GameState, clubId: number): Lineup {
+  // the human manager's own selection (the assistant covers injuries/suspensions)
+  if (clubId === state.userClubId && state.userTactics) return userLineup(state);
   const m = state.managers[state.clubs[clubId].managerId];
   return autoSelect(state, clubId, m?.formation ?? '4-4-2');
 }

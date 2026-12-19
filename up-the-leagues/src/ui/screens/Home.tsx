@@ -4,7 +4,8 @@ import { formatDate, formatShortDate, seasonLabel } from '../../game/fixtures';
 import { CUP_NAME, CUP_ROUNDS, nextUserFixture, ordinal, userFixtureToday } from '../../game/season';
 import { leagueTable } from '../../game/table';
 import type { Fixture, GameState } from '../../game/types';
-import { continueGame, holiday, playMatchday } from '../actions';
+import { continueGame, holiday } from '../actions';
+import { getLiveMatch } from '../match/liveMatch';
 import { Card, ClubLink, FixtureRow, FormDots } from '../components';
 import { Crest } from '../Crest';
 import { useNav } from '../nav';
@@ -71,8 +72,8 @@ export function HomeScreen() {
 
       <div className="cta-row">
         {today ? (
-          <button className="btn primary big" disabled={!!busy} onClick={() => run('Playing…', () => playMatchday(nav.push))}>
-            {busy ?? 'Play match'}
+          <button className="btn primary big" disabled={!!busy} onClick={() => nav.push({ type: getLiveMatch() ? 'match' : 'prematch' })}>
+            {getLiveMatch() ? 'Resume match' : 'Play match'}
           </button>
         ) : (
           <button className="btn primary big" disabled={!!busy} onClick={() => run('Continuing…', () => continueGame(nav.push))}>
