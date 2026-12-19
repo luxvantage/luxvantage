@@ -10,8 +10,9 @@ import { Crest } from '../ui/Crest';
 import { crestDataUrl } from '../ui/crestImage';
 import { GoalPopup, LiveCharacters, Portrait } from '../ui/fx/Characters';
 import { SigningAnimation, type SigningInfo } from '../ui/fx/SigningAnimation';
+import { StadiumLab } from './StadiumLab';
 
-type Tab = 'characters' | 'signing' | 'badge';
+type Tab = 'characters' | 'signing' | 'badge' | 'stadium';
 const BADGE_KEY = 'utl.lab.badge';
 const DESIGN_KEY = 'utl.lab.badgeDesign';
 
@@ -51,10 +52,12 @@ export function Lab() {
       <div className="seg">
         <button className={tab === 'characters' ? 'on' : ''} onClick={() => setTab('characters')}>Characters</button>
         <button className={tab === 'signing' ? 'on' : ''} onClick={() => setTab('signing')}>Signing</button>
-        <button className={tab === 'badge' ? 'on' : ''} onClick={() => setTab('badge')}>Badge designer</button>
+        <button className={tab === 'badge' ? 'on' : ''} onClick={() => setTab('badge')}>Badge</button>
+        <button className={tab === 'stadium' ? 'on' : ''} onClick={() => setTab('stadium')}>Stadium</button>
       </div>
       {tab === 'characters' && <CharactersTab people={people} club={club} selected={selected} setSelected={setSelected} reroll={() => setSeed((x) => x + 1)} />}
       {tab === 'signing' && <SigningTab people={people} club={club} selected={selected} setSelected={setSelected} badgeUrl={crestDataUrl(club, 256)} />}
+      {tab === 'stadium' && <StadiumLab club={club} badgeUrl={crestDataUrl(club, 256)} />}
       {tab === 'badge' && (
         <BadgeTab club={club} badge={badge} onSave={(url, design) => {
           localStorage.setItem(BADGE_KEY, url);
