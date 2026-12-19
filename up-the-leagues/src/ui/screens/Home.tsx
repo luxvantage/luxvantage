@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { TIER_NAMES } from '../../game/config';
+import { formatDate, formatShortDate, seasonLabel } from '../../game/fixtures';
+import { CUP_NAME, CUP_ROUNDS, nextUserFixture, ordinal, userFixtureToday } from '../../game/season';
+import { leagueTable } from '../../game/table';
+import type { Fixture, GameState } from '../../game/types';
+import { continueGame, holiday, playMatchday } from '../actions';
+import { Card, ClubLink, FixtureRow, FormDots } from '../components';
+import { Crest } from '../Crest';
+import { useNav } from '../nav';
+import { useGame } from '../store';
+import { MiniTable } from './League';
+
+export function compLabel(_state: GameState, f: Fixture): string {
+  if (f.comp === 'league') return `${TIER_NAMES[f.tier]} · Matchday ${f.round}`;
+  if (f.comp === 'cup') return `${CUP_NAME} · ${CUP_ROUNDS[f.round]}`;
+  return `${TIER_NAMES[f.tier]} play-off ${f.round === 0 ? 'semi-final' : 'final'}`;
+}
+
+export function HomeScreen() {
+  const state = useGame();
+  const nav = useNav();
+  const [busy, setBusy] = useState<string | null>(null);
+  const club = state.clubs[state.userClubId];
+  const today = userFixtureToday(state);
+  const next = today ?? nextUserFixture(state);
+  const table = leagueTable(state, club.tier);
+  const pos = table.findIndex((r) => r.clubId === club.id) + 1;
+  const row = table[pos - 1];
+  const recent = state.fixtures
+    .filter((f) => f.result && (f.home === club.id || f.away === club.id))
+    .sort((a, b) => b.day - a.day)
+    .slice(0, 5);
+
+  const run = async (label: string, fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(label);
+    await new Promise((r) => setTimeout(r, 10));
+    try { await fn(); } finally { setBusy(null); }
+  };
+
+  return (
+    <div className="screen home">
+      {next && (
+        <Card className="next-match" title={today ? 'Match day' : 'Next match'} right={<span className="muted">{formatDate(state.season, next.day, true)}</span>}>
+          <div className="nm-comp">{compLabel(state, next)}</div>
+          <div className="nm-teams">
+            <div className="nm-team" onClick={() => nav.push({ type: 'club', id: next.home })}>
+              <Crest club={state.clubs[next.home]} size={52} />
+              <span>{state.clubs[next.home].name}</span>
+            </div>
+            <div className="nm-v">{next.neutral ? 'N' : 'v'}</div>
+            <div className="nm-team" onClick={() => nav.push({ type: 'club', id: next.away })}>
+              <Crest club={state.clubs[next.away]} size={52} />
+              <span>{state.clubs[next.away].name}</span>
+            </div>
+          </div>
+        </Card>
+      )}
+      {!next && state.offseason && (
+        <Card title={`${seasonLabel(state.season)} is over`}>
+          <p>The new season starts on 1 July. Check the season review, then continue.</p>
+          <button className="btn" onClick={() => nav.push({ type: 'seasonReview', season: state.history[state.history.length - 1].season })}>Season review</button>
+        </Card>
+      )}
+      {!next && !state.offseason && (
+        <Card title="No more matches">
+          <p>Our season is finished. Other competitions are still being played.</p>
+        </Card>
+      )}
+
+      <div className="cta-row">
+        {today ? (
+          <button className="btn primary big" disabled={!!busy} onClick={() => run('Playing…', () => playMatchday(nav.push))}>
+            {busy ?? 'Play match'}
+          </button>
+        ) : (
+          <button className="btn primary big" disabled={!!busy} onClick={() => run('Continuing…', () => continueGame(nav.push))}>
+            {busy ?? 'Continue'}
+          </button>
+        )}
+      </div>
+
+      <Card title={TIER_NAMES[club.tier]} right={<button className="link" onClick={() => nav.push({ type: 'league', tier: club.tier })}>Full table ›</button>}>
+        {row && row.p > 0 && (
+          <div className="pos-summary">
+            <span className="big-pos">{ordinal(pos)}</span>
+            <span>{row.pts} pts · P{row.p} W{row.w} D{row.d} L{row.l}</span>
+            <FormDots form={row.form} />
+          </div>
+        )}
+        <MiniTable state={state} rows={table} highlight={club.id} around={3} />
+      </Card>
+
+      {recent.length > 0 && (
+        <Card title="Recent results">
+          {recent.map((f) => (
+            <div key={f.id} className="recent">
+              <span className="muted date">{formatShortDate(state.season, f.day)}</span>
+              <FixtureRow state={state} f={f} onClick={() => nav.push({ type: 'fixture', id: f.id })} />
+            </div>
+          ))}
+        </Card>
+      )}
+
+      <div className="quick-links">
+        <button className="btn" onClick={() => nav.push({ type: 'leagues' })}>All leagues</button>
+        <button className="btn" onClick={() => nav.push({ type: 'fixtures', clubId: club.id })}>Fixtures</button>
+        <button className="btn" onClick={() => nav.push({ type: 'cup' })}>{CUP_NAME}</button>
+        <button className="btn" onClick={() => nav.push({ type: 'players' })}>Player search</button>
+      </div>
+
+      <Card title="Fast forward">
+        <p className="muted small-text">Let your assistant run the club until the end of the season.</p>
+        <button className="btn" disabled={!!busy} onClick={() => run('Simulating season…', () => holiday(nav.push))}>
+          {busy === 'Simulating season…' ? busy : 'Holiday to end of season'}
+        </button>
+      </Card>
+      <div className="muted center tiny-text">Manager: <ClubLink state={state} id={club.id} size={14} /> · {state.managers[state.userManagerId].name}</div>
+    </div>
+  );
+}

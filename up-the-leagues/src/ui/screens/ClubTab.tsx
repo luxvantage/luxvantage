@@ -1,0 +1,19 @@
+import { useNav } from '../nav';
+import { useGame } from '../store';
+import { ClubScreen } from './ClubView';
+
+export function ClubTab() {
+  const state = useGame();
+  const nav = useNav();
+  return (
+    <div>
+      <div className="quick-links pad">
+        <button className="btn" onClick={() => nav.push({ type: 'saves' })}>Save / load</button>
+        <button className="btn" onClick={() => nav.push({ type: 'leagues' })}>Leagues</button>
+        <button className="btn" onClick={() => nav.push({ type: 'history' })}>History</button>
+        <button className="btn" onClick={() => nav.push({ type: 'players' })}>Player search</button>
+      </div>
+      <ClubScreen id={state.userClubId} own />
+    </div>
+  );
+}

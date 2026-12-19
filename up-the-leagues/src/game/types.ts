@@ -1,0 +1,293 @@
+// Core data model for Up the Leagues. Everything here is plain serialisable data
+// so the whole GameState can be stored in IndexedDB and processed headless.
+
+export const POSITIONS = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'] as const;
+export type Position = (typeof POSITIONS)[number];
+
+export const OUTFIELD_ATTRS = [
+  'finishing', 'longShots', 'passing', 'crossing', 'dribbling', 'firstTouch',
+  'tackling', 'marking', 'heading', 'positioning', 'pace', 'acceleration',
+  'stamina', 'strength', 'agility', 'vision', 'composure', 'decisions',
+  'workRate', 'leadership',
+] as const;
+export const GK_ATTRS = ['reflexes', 'handling', 'diving', 'kicking', 'oneOnOnes'] as const;
+export const ALL_ATTRS = [...OUTFIELD_ATTRS, ...GK_ATTRS] as const;
+export type AttrKey = (typeof ALL_ATTRS)[number];
+export type Attributes = Record<AttrKey, number>;
+
+export const PHYSICAL_ATTRS: AttrKey[] = ['pace', 'acceleration', 'stamina', 'strength', 'agility'];
+export const MENTAL_ATTRS: AttrKey[] = ['vision', 'composure', 'decisions', 'workRate', 'leadership', 'positioning'];
+
+export type Personality = 'professional' | 'lazy' | 'ambitious' | 'loyal';
+
+export interface Contract {
+  wage: number; // per week
+  expires: number; // contract ends at the end of this season (season start year)
+  releaseClause: number | null;
+  appBonus: number;
+  goalBonus: number;
+}
+
+export interface Injury {
+  name: string;
+  days: number;
+}
+
+export interface SeasonStats {
+  apps: number;
+  subApps: number;
+  goals: number;
+  assists: number;
+  ratingSum: number;
+  rated: number;
+  motm: number;
+  yellows: number;
+  reds: number;
+  cleanSheets: number;
+  leagueGoals: number;
+}
+
+export interface CareerEntry {
+  season: number;
+  clubId: number;
+  clubName: string;
+  apps: number;
+  goals: number;
+  assists: number;
+  avgRating: number;
+}
+
+export interface Player {
+  id: number;
+  first: string;
+  last: string;
+  born: number; // age = state.season - born
+  clubId: number | null; // null = free agent
+  position: Position;
+  secondary: Position[];
+  attrs: Attributes;
+  ovr: number; // cached overall at natural position
+  potential: number; // hidden 1-100
+  personality: Personality;
+  morale: number; // 0-100
+  fitness: number; // 0-100 (match condition)
+  sharpness: number; // 0-100
+  injuryProneness: number; // 1-100
+  injury: Injury | null;
+  suspension: number; // matches remaining
+  yellowAccum: number;
+  contract: Contract | null;
+  squadNumber: number;
+  youth: boolean; // in the youth squad
+  stats: SeasonStats;
+  career: CareerEntry[];
+  value: number;
+  /** recent match ratings (most recent last) for form */
+  form: number[];
+}
+
+export interface CrestSpec {
+  shape: 0 | 1 | 2 | 3;
+  pattern: 'plain' | 'stripes' | 'halves' | 'chevron' | 'cross' | 'hoops' | 'sash' | 'quarters';
+  emblem: 'star' | 'ball' | 'tower' | 'crown' | 'bird' | 'oak' | 'anchor' | 'lion' | 'none';
+  initials: string;
+}
+
+export interface ClubColors {
+  primary: string;
+  secondary: string;
+}
+
+export interface Facilities {
+  stadium: number;
+  training: number;
+  academy: number;
+  youthRecruitment: number;
+  medical: number;
+}
+
+export interface ClubSeasonRecord {
+  season: number;
+  tier: number;
+  position: number;
+  points: number;
+  cup: string; // furthest round reached
+  promoted?: boolean;
+  relegated?: boolean;
+  champion?: boolean;
+  playoffWinner?: boolean;
+}
+
+export interface Club {
+  id: number;
+  name: string;
+  short: string;
+  nickname: string;
+  colors: ClubColors;
+  crest: CrestSpec;
+  stadium: { name: string; capacity: number };
+  founded: number;
+  reputation: number; // 1-100
+  tier: number; // 0 = Top Flight ... 4 = National Division
+  balance: number;
+  managerId: number;
+  facilities: Facilities;
+  fanHappiness: number; // 0-100
+  history: ClubSeasonRecord[];
+  trophies: { season: number; name: string }[];
+}
+
+export interface Manager {
+  id: number;
+  name: string;
+  clubId: number | null;
+  reputation: number;
+  formation: FormationId;
+  isUser: boolean;
+  born: number;
+}
+
+export type FormationId = '4-4-2' | '4-3-3' | '4-2-3-1' | '3-5-2' | '3-4-3' | '5-3-2' | '4-1-4-1' | '4-5-1';
+
+export interface League {
+  tier: number;
+  name: string;
+  clubIds: number[];
+}
+
+export type Competition = 'league' | 'cup' | 'playoff';
+
+export interface GoalEvent {
+  minute: number;
+  clubId: number;
+  scorerId: number;
+  assistId: number | null;
+  penalty?: boolean;
+  ownGoal?: boolean;
+}
+
+export interface CardEvent {
+  minute: number;
+  clubId: number;
+  playerId: number;
+  red: boolean;
+}
+
+export interface MatchResult {
+  hg: number;
+  ag: number;
+  goals: GoalEvent[];
+  cards: CardEvent[];
+  injuries: { minute: number; clubId: number; playerId: number }[];
+  /** extra time was played */
+  et?: boolean;
+  pens?: { h: number; a: number };
+  motm?: number;
+  ratings?: Record<number, number>;
+  attendance?: number;
+  xg?: { h: number; a: number };
+  shots?: { h: number; a: number };
+  possession?: number; // home %
+  lineups?: { home: number[]; away: number[] };
+}
+
+export interface Fixture {
+  id: number;
+  comp: Competition;
+  tier: number; // league tier (cup: -1)
+  round: number; // league matchday (1-38) / cup round index / playoff stage
+  day: number;
+  home: number;
+  away: number;
+  neutral?: boolean;
+  result?: MatchResult;
+}
+
+export type CalendarEvent =
+  | { day: number; kind: 'league'; matchday: number }
+  | { day: number; kind: 'cup'; round: number }
+  | { day: number; kind: 'playoffSemi' }
+  | { day: number; kind: 'playoffFinal' }
+  | { day: number; kind: 'seasonEnd' };
+
+export interface TableRow {
+  clubId: number;
+  p: number;
+  w: number;
+  d: number;
+  l: number;
+  gf: number;
+  ga: number;
+  pts: number;
+  form: string[];
+}
+
+export interface FinalTable {
+  tier: number;
+  name: string;
+  rows: TableRow[];
+}
+
+export interface SeasonSummary {
+  season: number;
+  tables: FinalTable[];
+  champions: { tier: number; clubId: number; clubName: string }[];
+  promoted: { tier: number; clubIds: number[] }[];
+  relegated: { tier: number; clubIds: number[] }[];
+  playoffWinners: { tier: number; clubId: number }[];
+  cupWinner: { clubId: number; clubName: string } | null;
+  topScorers: { tier: number; name: string; clubName: string; goals: number }[];
+  userClubId: number;
+  userPosition: { tier: number; position: number } | null;
+}
+
+export interface InboxMessage {
+  id: number;
+  day: number;
+  season: number;
+  from: string;
+  subject: string;
+  body: string;
+  read: boolean;
+  category: 'news' | 'board' | 'transfer' | 'injury' | 'scout' | 'finance' | 'youth' | 'staff' | 'match';
+}
+
+export interface CupState {
+  rounds: string[]; // names of rounds
+  /** clubs still alive at the start of each round */
+  alive: number[];
+  /** furthest round index reached per club */
+  reached: Record<number, number>;
+  winner: number | null;
+}
+
+export interface PlayoffState {
+  tier: number;
+  semis: number[]; // fixture ids
+  final: number | null;
+  winner: number | null;
+}
+
+export interface GameState {
+  version: number;
+  rng: number;
+  seed: number;
+  season: number; // year the season starts in
+  day: number; // 0 = 1 July
+  clubs: Club[];
+  players: Record<number, Player>;
+  managers: Record<number, Manager>;
+  leagues: League[];
+  fixtures: Fixture[];
+  calendar: CalendarEvent[];
+  cup: CupState;
+  playoffs: PlayoffState[];
+  userClubId: number;
+  userManagerId: number;
+  nextIds: { player: number; manager: number; fixture: number; message: number };
+  inbox: InboxMessage[];
+  history: SeasonSummary[];
+  /** phase marker: set to true once seasonEnd processed and before the July rollover */
+  offseason: boolean;
+  lastMatchdaySummary: { day: number; fixtureIds: number[] } | null;
+}

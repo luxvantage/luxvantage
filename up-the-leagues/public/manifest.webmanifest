@@ -1,0 +1,3 @@
+{ "name": "Up the Leagues", "short_name": "Up the Leagues", "start_url": "./", "display": "standalone",
+  "background_color": "#0b3d24", "theme_color": "#0b3d24",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
