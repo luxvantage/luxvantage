@@ -1,0 +1,25 @@
+.lab { max-width: 900px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 12px 40px; display: flex; flex-direction: column; gap: 12px; }
+.lab h1 { font-size: 22px; }
+.lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.lab-person { background: var(--pitch-2); border: 1px solid var(--line); border-radius: 14px; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; text-align: center; }
+.lab-person.on { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.lab-person strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lab-person span { font-size: 10px; color: var(--chalk-dim); }
+.portrait { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: radial-gradient(circle at 50% 35%, #1f6b43, #0e3d25); overflow: hidden; flex-shrink: 0; }
+.portrait img { display: block; }
+.portrait-ph { width: 40%; height: 40%; border-radius: 50%; background: rgba(255,255,255,0.08); }
+.live3d { width: 100%; height: 360px; display: block; border-radius: 16px; background: radial-gradient(ellipse at 50% 40%, #1f6b43, #0b3d24 70%); }
+.lab-stage { position: relative; }
+.lab-stage .lab-stage-name { position: absolute; left: 12px; top: 10px; font-weight: 800; text-shadow: 0 2px 6px #000; }
+.goal-pop { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 800; display: flex; align-items: center; gap: 10px;
+  background: #f3f1e7; color: #0b2a17; border-radius: 18px; padding: 6px 16px 6px 6px; box-shadow: 0 12px 30px rgba(0,0,0,0.5); border: 3px solid var(--accent);
+  animation: goal-in 0.45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes goal-in { from { transform: translate(-50%, 40px) scale(0.6); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+.goal-pop-3d { width: 96px !important; height: 96px !important; border-radius: 14px; }
+.goal-pop-text { display: flex; flex-direction: column; }
+.goal-pop-text b { font-size: 22px; font-weight: 900; letter-spacing: 0.04em; }
+.goal-pop-text span { font-size: 13px; }
+.badge-preview { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.badge-preview img { filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4)); }
+.mock-row { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.2); padding: 6px 10px; border-radius: 10px; font-size: 13px; }
+.stats-note { font-size: 12px; color: var(--chalk-dim); }

@@ -135,6 +135,8 @@ export interface Club {
   fanHappiness: number; // 0-100
   history: ClubSeasonRecord[];
   trophies: { season: number; name: string }[];
+  /** user-designed badge (PNG data URL), used instead of the generated crest */
+  customBadge?: string;
 }
 
 export interface Manager {

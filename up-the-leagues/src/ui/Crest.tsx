@@ -34,6 +34,9 @@ function Emblem({ kind, color }: { kind: Club['crest']['emblem']; color: string 
 
 export function Crest({ club, size = 32 }: { club: Club; size?: number }) {
   const uid = useId().replace(/:/g, '');
+  if (club.customBadge) {
+    return <img src={club.customBadge} width={size} height={size * 1.2} className="crest" style={{ objectFit: 'contain' }} alt={`${club.name} badge`} />;
+  }
   const { primary, secondary } = club.colors;
   const { shape, pattern, emblem, initials } = club.crest;
   const clip = `crest-${uid}`;
