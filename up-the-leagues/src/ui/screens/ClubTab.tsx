@@ -8,6 +8,9 @@ export function ClubTab() {
   return (
     <div>
       <div className="quick-links pad">
+        <button className="btn" onClick={() => nav.push({ type: 'finances' })}>💷 Finances</button>
+        <button className="btn" onClick={() => nav.push({ type: 'facilities' })}>🏗 Facilities</button>
+        <button className="btn" onClick={() => nav.push({ type: 'stadium' })}>🏟 Stadium</button>
         <button className="btn" onClick={() => nav.push({ type: 'saves' })}>Save / load</button>
         <button className="btn" onClick={() => nav.push({ type: 'leagues' })}>Leagues</button>
         <button className="btn" onClick={() => nav.push({ type: 'history' })}>History</button>

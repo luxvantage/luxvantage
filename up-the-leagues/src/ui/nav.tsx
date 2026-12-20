@@ -19,7 +19,10 @@ export type Screen =
   | { type: 'prematch' }
   | { type: 'match' }
   | { type: 'tactics' }
-  | { type: 'deal'; playerId: number };
+  | { type: 'deal'; playerId: number }
+  | { type: 'finances' }
+  | { type: 'facilities' }
+  | { type: 'stadium' };
 
 interface NavValue {
   tab: Tab;

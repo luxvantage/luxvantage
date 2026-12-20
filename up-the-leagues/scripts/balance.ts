@@ -137,4 +137,15 @@ out(`  total players in world: ${Object.keys(state.players).length}, free agents
 out();
 out('Club balances by tier (end):  p10 / median / p90   clubs in debt');
 for (const b of balanceSnapshot(state)) out(`  ${padR(TIER_NAMES[b.tier], 18)} ${pad(formatMoney(b.p10), 9)} / ${pad(formatMoney(b.p50), 9)} / ${pad(formatMoney(b.p90), 9)}   ${b.negative}`);
+out();
+out('Last full season, median per club by tier (current tier):  income / spending  · gate · TV · sponsor · wages · avg crowd / capacity');
+for (let t = 0; t < 5; t++) {
+  const cs = state.clubs.filter((c) => c.tier === t && c.finance?.lastSeason);
+  const med = (xs: number[]) => { const a = [...xs].sort((x, y) => x - y); return a[Math.floor(a.length / 2)] ?? 0; };
+  const L = (c: (typeof cs)[number]) => c.finance!.lastSeason!;
+  const sum = (o: Record<string, number | undefined>) => Object.values(o).reduce((a: number, b) => a + (b ?? 0), 0);
+  out(`  ${padR(TIER_NAMES[t], 18)} ${pad(formatMoney(med(cs.map((c) => sum(L(c).in)))), 8)} / ${pad(formatMoney(med(cs.map((c) => sum(L(c).out)))), 8)}  · ${formatMoney(med(cs.map((c) => (L(c).in.gate ?? 0) + (L(c).in.seasonTickets ?? 0))))} · ${formatMoney(med(cs.map((c) => L(c).in.tv ?? 0)))} · ${formatMoney(med(cs.map((c) => L(c).in.sponsor ?? 0)))} · ${formatMoney(med(cs.map((c) => L(c).out.wages ?? 0)))} · ${med(cs.map((c) => c.finance!.lastAvgCrowd ?? 0)).toLocaleString()} / ${med(cs.map((c) => c.stadium.capacity)).toLocaleString()}`);
+}
+const u = state.clubs[state.userClubId];
+out(`  user club: ${u.name} (${TIER_NAMES[u.tier]}) balance ${formatMoney(u.balance)}, capacity ${u.stadium.capacity}`);
 console.log(lines.join('\n'));

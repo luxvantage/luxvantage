@@ -147,6 +147,8 @@ export interface Club {
   transferBudget?: number;
   /** weekly wage bill the board allows */
   wageBudget?: number;
+  /** ledgers, prices, sponsor, loan and building work (created on first use) */
+  finance?: import('./finance').ClubFinance;
 }
 
 export interface Manager {
@@ -255,6 +257,8 @@ export interface MatchResult {
   motm?: number;
   ratings?: Record<number, number>;
   attendance?: number;
+  /** match-day ticket money taken by the home club (shared in the cup) */
+  gate?: number;
   xg?: { h: number; a: number };
   shots?: { h: number; a: number };
   possession?: number; // home %

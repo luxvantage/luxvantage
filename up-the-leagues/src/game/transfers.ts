@@ -5,6 +5,7 @@
 import { MAX_SQUAD, MIN_SQUAD, SQUAD_TEMPLATE, TIER_NAMES, TIERS } from './config';
 import { playerValue, roundMoney, wageFor, formatMoney } from './economy';
 import { dateToDay } from './fixtures';
+import { addMoney } from './finance';
 import { addMessage } from './inbox';
 import { Rng, clamp } from './rng';
 import type { AttrKey, Bid, Club, Contract, GameState, Player, Position, ScoutAssignment, TransferState } from './types';
@@ -480,9 +481,9 @@ export function movePlayer(state: GameState, p: Player, toId: number, o: { fee: 
   const buyer = state.clubs[toId];
   if (o.kind === 'transfer' && fromId !== null) {
     const seller = state.clubs[fromId];
-    seller.balance += o.fee;
+    addMoney(state, seller.id, 'in', 'transfers', o.fee);
     seller.transferBudget = (seller.transferBudget ?? 0) + Math.round(o.fee * 0.5);
-    buyer.balance -= o.fee;
+    addMoney(state, buyer.id, 'out', 'transfers', o.fee);
     buyer.transferBudget = Math.max(0, (buyer.transferBudget ?? 0) - o.fee);
   }
   if (o.kind === 'loan') {
@@ -550,7 +551,7 @@ export function releasePlayer(state: GameState, pid: number): string | null {
   if (squadOf(state, state.userClubId).length <= 16) return 'We need to keep at least 16 players.';
   const cost = releaseCost(state, p);
   const club = state.clubs[state.userClubId];
-  club.balance -= cost;
+  addMoney(state, club.id, 'out', 'wages', cost);
   const t = ensureTransfers(state);
   t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: club.id, to: null, fee: 0 });
   p.clubId = null;

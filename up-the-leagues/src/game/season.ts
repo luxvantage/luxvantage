@@ -1,3 +1,4 @@
+import { aiExpandGrounds, closePeriod, cupRoundFinance, financeDaily, financeMonthly, matchdayFinance, newSeasonFinance, seasonEndFinance } from './finance';
 import { contractReminders, newSeasonBudgets, seasonEndContracts, transferDaily } from './transfers';
 import { MATCHDAYS, MAX_SQUAD, MIN_SQUAD, PROMOTION_AUTO, RELEGATION, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { monthlyDevelopment } from './development';
@@ -114,6 +115,7 @@ function playFixture(state: GameState, rng: Rng, f: Fixture, opts: DayOptions) {
   if (isUser && opts.userResult) sim = opts.userResult;
   else sim = simulateQuick(state, rng, f, getLineup(state, f.home), getLineup(state, f.away), knockout);
   applyMatchResult(state, rng, f, sim);
+  matchdayFinance(state, rng, f);
 }
 
 export function fixturesOnDay(state: GameState, day: number) {
@@ -147,6 +149,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
     if (ev.kind === 'league') {
       for (const f of todays) if (f.comp === 'league') playFixture(state, rng, f, opts);
       playedSomething = true;
+      closePeriod(state, `Matchday ${ev.matchday}`);
       if (ev.matchday === MATCHDAYS) setupPlayoffs(state);
     } else if (ev.kind === 'cup') {
       for (const f of todays) if (f.comp === 'cup') playFixture(state, rng, f, opts);
@@ -164,6 +167,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
   if (playedSomething) state.lastMatchdaySummary = { day: state.day, fixtureIds: state.fixtures.filter((f) => f.day === state.day).map((f) => f.id) };
   dailyUpdate(state, rng);
   transferDaily(state, rng);
+  financeDaily(state, rng);
   state.day++;
   const date = dayToDate(state.season, state.day);
   if (date.getUTCDate() === 1) monthlyUpdate(state, rng);
@@ -171,6 +175,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
     state.season++;
     state.day = 0;
     startSeason(state);
+    newSeasonFinance(state);
     newSeasonBudgets(state);
     addMessage(state, { from: 'Fixtures Office', category: 'news', subject: 'New season fixtures released', body: `The fixtures for the new season are out. Our first league match is on matchday 1 in early August.` });
   }
@@ -214,6 +219,7 @@ function dailyUpdate(state: GameState, _rng: Rng) {
 
 function monthlyUpdate(state: GameState, rng: Rng) {
   monthlyDevelopment(state, rng, leagueMatchesPlayed(state));
+  financeMonthly(state);
   refreshValues(state);
   contractReminders(state);
 }
@@ -224,6 +230,8 @@ function advanceCup(state: GameState, rng: Rng, round: number) {
   const played = state.fixtures.filter((f) => f.comp === 'cup' && f.round === round);
   const winners = played.map(winnerOf).filter((w): w is number => w !== null);
   for (const w of winners) state.cup.reached[w] = round + 1;
+  const losers = played.map((f) => (winnerOf(f) === f.home ? f.away : f.home));
+  cupRoundFinance(state, round, winners, losers);
   if (round === CUP_ROUNDS.length - 1) {
     state.cup.winner = winners[0] ?? null;
     state.cup.alive = winners;
@@ -358,6 +366,11 @@ export function endSeason(state: GameState, rng: Rng) {
       avgRating: s.rated ? Math.round((s.ratingSum / s.rated) * 100) / 100 : 0,
     });
   }
+
+  // prize money and sponsor bonuses, by the final tables
+  const promotedIds = new Set(Object.entries(newTier).filter(([id, t]) => t < state.clubs[Number(id)].tier).map(([id]) => Number(id)));
+  seasonEndFinance(state, tables, promotedIds);
+  aiExpandGrounds(state, rng);
 
   // apply promotion & relegation
   for (const [id, tier] of Object.entries(newTier)) state.clubs[Number(id)].tier = tier;

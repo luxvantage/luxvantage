@@ -1,0 +1,36 @@
+/* finances, facilities and stadium screens */
+.fin-head .fin-big { display: flex; flex-direction: column; }
+.fin-head .fin-big b { font-size: 30px; letter-spacing: -0.5px; }
+.fin-head .fin-row { display: flex; gap: 16px; margin-top: 8px; }
+.fin-head .fin-row > div { display: flex; flex-direction: column; flex: 1; }
+.fin-head b.neg, .neg { color: #ff8a7a; }
+
+.bal-chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.bal-chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.bal-chart .grid { stroke: var(--line); stroke-width: 1; }
+.bal-chart .zero { stroke: rgba(243, 241, 231, 0.45); stroke-width: 1; stroke-dasharray: 3 3; }
+.bal-chart .cross { stroke: rgba(243, 241, 231, 0.5); stroke-width: 1; }
+.bal-chart .dot { fill: var(--accent); stroke: var(--pitch-2); stroke-width: 2; }
+.bal-chart .axis { fill: var(--chalk-dim); font-size: 10px; }
+.bal-tip { min-height: 20px; font-size: 13px; margin-bottom: 4px; }
+.bal-chart details { margin-top: 6px; }
+
+.money-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 1fr auto; gap: 8px; align-items: center; padding: 5px 0; }
+.mr-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-bar { height: 10px; background: rgba(0, 0, 0, 0.2); border-radius: 4px; overflow: hidden; }
+.mr-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; }
+.mr-bar i.in { background: #4aa8e0; }
+.mr-bar i.out { background: #e07f3a; }
+.mr-val { text-align: right; min-width: 56px; font-variant-numeric: tabular-nums; }
+
+.finances .money { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 8px; }
+.finances .money b { font-size: 26px; }
+.finances .money .btn { width: 56px; font-size: 22px; }
+.loan-opt { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.loan-opt:last-of-type { border-bottom: 0; }
+
+.fac-levels { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 2px 0 8px; }
+.fac-levels i { height: 8px; border-radius: 3px; background: rgba(0, 0, 0, 0.25); }
+.fac-levels i.on { background: var(--accent); }
+.fac-levels i.building { background: repeating-linear-gradient(45deg, var(--accent) 0 3px, transparent 3px 6px); }
+.stadium-screen { padding-left: 0; padding-right: 0; }

@@ -1,3 +1,5 @@
+import { FinancesScreen } from './screens/Finances';
+import { FacilitiesScreen, StadiumScreen } from './screens/Facilities';
 import { formatDate } from '../game/fixtures';
 import { formatMoney } from '../game/economy';
 import { unreadCount } from '../game/inbox';
@@ -64,6 +66,9 @@ function renderScreen(s: Screen) {
     case 'match': return <MatchViewerScreen />;
     case 'tactics': return <TacticsScreen />;
     case 'deal': return <DealScreen playerId={s.playerId} />;
+    case 'finances': return <FinancesScreen />;
+    case 'facilities': return <FacilitiesScreen />;
+    case 'stadium': return <StadiumScreen />;
   }
 }
 

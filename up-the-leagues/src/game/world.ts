@@ -1,5 +1,6 @@
 import { grassrootsStadium } from './stadium';
 import { newSeasonBudgets } from './transfers';
+import { newSeasonFinance } from './finance';
 import { CLUBS_PER_TIER, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { FORMATION_IDS } from './formations';
 import { clubSuffix, nickname, personName, stadiumName, townName } from './names';
@@ -224,6 +225,7 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
     club.stadium.capacity = 300;
   }
   startSeason(state);
+  newSeasonFinance(state);
   newSeasonBudgets(state);
   addMessage(state, {
     from: 'Chairman',

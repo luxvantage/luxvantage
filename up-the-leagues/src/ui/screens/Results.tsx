@@ -1,5 +1,6 @@
 import { TIER_NAMES } from '../../game/config';
 import { formatDate } from '../../game/fixtures';
+import { formatMoney } from '../../game/economy';
 import { CUP_NAME, CUP_ROUNDS } from '../../game/season';
 import type { Fixture, GameState } from '../../game/types';
 import { Card, ClubLink, FixtureRow, Ovr } from '../components';
@@ -87,14 +88,14 @@ export function MatchReport({ state, f }: { state: GameState; f: Fixture }) {
           <StatLine label="Fouls" h={r.stats.h.fouls} a={r.stats.a.fouls} />
           <StatLine label="Corners" h={r.stats.h.corners} a={r.stats.a.corners} />
           <StatLine label="Offsides" h={r.stats.h.offsides} a={r.stats.a.offsides} />
-          {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}</p>}
+          {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}{r.gate !== undefined && f.home === state.userClubId ? ` · ticket money ${formatMoney(r.gate)}` : ''}</p>}
         </Card>
       ) : r.xg && (
         <Card title="Match stats">
           <StatLine label="Possession" h={r.possession ?? 50} a={100 - (r.possession ?? 50)} suffix="%" />
           {r.shots && <StatLine label="Shots" h={r.shots.h} a={r.shots.a} />}
           <StatLine label="xG" h={r.xg.h} a={r.xg.a} decimals={2} />
-          {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}</p>}
+          {r.attendance !== undefined && <p className="muted center tiny-text">Attendance {r.attendance.toLocaleString()}{r.gate !== undefined && f.home === state.userClubId ? ` · ticket money ${formatMoney(r.gate)}` : ''}</p>}
         </Card>
       )}
       {r.subs && r.subs.length > 0 && (

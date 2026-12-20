@@ -3,7 +3,7 @@ import type { GameState, Player } from './types';
 /** Weekly wage a player of a given overall would expect, at a club in this tier. */
 export function wageFor(ovr: number, tier: number): number {
   const base = 25 * Math.exp(0.13 * (ovr - 30));
-  const tierMult = [1.25, 1.0, 0.85, 0.75, 0.7][tier] ?? 1;
+  const tierMult = [1.9, 1.25, 0.9, 0.75, 0.7][tier] ?? 1;
   return roundMoney(base * tierMult);
 }
 
