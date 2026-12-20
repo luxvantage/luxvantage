@@ -9,6 +9,8 @@ import { Rng, clamp } from './rng';
 import type { Club, ClubColors, CrestSpec, FormationId, GameState, Manager, Position } from './types';
 import { startSeason } from './season';
 import { addMessage } from './inbox';
+import { ensureStaff } from './staff';
+import { seedYouth } from './youth';
 
 export const GAME_VERSION = 1;
 
@@ -174,6 +176,8 @@ export function createWorld(opts: NewWorldOptions): GameState {
     const ovr = squadTarget(rng, tier, 0, rng.int(1, 4));
     generatePlayer(state, rng, { position: rng.pick(positions), ovr, age, clubId: null, tier, season: state.season });
   }
+  ensureStaff(state);
+  seedYouth(state, rng);
   return state;
 }
 

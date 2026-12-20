@@ -42,7 +42,7 @@ describe('world generation', () => {
   });
 
   it('matches the rating ranges by tier', () => {
-    const byTier = (t: number) => Object.values(state.players).filter((p) => p.clubId !== null && state.clubs[p.clubId].tier === t).map((p) => p.ovr);
+    const byTier = (t: number) => Object.values(state.players).filter((p) => p.clubId !== null && !p.youth && state.clubs[p.clubId].tier === t).map((p) => p.ovr);
     const top = byTier(0);
     const bottom = byTier(TIER_COUNT - 1);
     expect(median(top)).toBeGreaterThanOrEqual(68);

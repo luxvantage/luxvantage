@@ -1,4 +1,6 @@
 import { FinancesScreen } from './screens/Finances';
+import { YouthScreen } from './screens/Youth';
+import { StaffScreen } from './screens/Staff';
 import { FacilitiesScreen, StadiumScreen } from './screens/Facilities';
 import { formatDate } from '../game/fixtures';
 import { formatMoney } from '../game/economy';
@@ -69,6 +71,8 @@ function renderScreen(s: Screen) {
     case 'finances': return <FinancesScreen />;
     case 'facilities': return <FacilitiesScreen />;
     case 'stadium': return <StadiumScreen />;
+    case 'youth': return <YouthScreen />;
+    case 'staff': return <StaffScreen />;
   }
 }
 

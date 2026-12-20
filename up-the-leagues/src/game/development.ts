@@ -1,3 +1,4 @@
+import { staffEffects } from './staff';
 import { POSITION_WEIGHTS, computeOverall } from './ratings';
 import { clamp, type Rng } from './rng';
 import { ALL_ATTRS, GK_ATTRS, MENTAL_ATTRS, PHYSICAL_ATTRS, type AttrKey, type GameState, type Player } from './types';
@@ -89,11 +90,13 @@ export function monthlyDevelopment(state: GameState, rng: Rng, leagueMatchesPlay
     const age = state.season - p.born + monthFrac;
     const club = p.clubId !== null ? state.clubs[p.clubId] : null;
     const featured = p.stats.apps + p.stats.subApps * 0.4;
-    const playingTime = p.youth ? 0.55 : leagueMatchesPlayed > 0 ? featured / leagueMatchesPlayed : 0.6;
+    const playingTime = p.youth
+      ? (p.ystats && leagueMatchesPlayed >= 3 ? 0.35 + 0.45 * Math.min(1, p.ystats.apps / leagueMatchesPlayed) : 0.6)
+      : leagueMatchesPlayed > 0 ? featured / leagueMatchesPlayed : 0.6;
     developPlayer(p, age, {
       training: club ? club.facilities.training : 2,
-      coaching: club ? 30 + club.facilities.training * 5 : 30,
-      playingTime: leagueMatchesPlayed < 3 ? 0.6 : playingTime,
+      coaching: club ? staffEffects(state, club.id).coaching : 30,
+      playingTime: leagueMatchesPlayed < 3 && !p.youth ? 0.6 : playingTime,
     }, rng);
   }
 }

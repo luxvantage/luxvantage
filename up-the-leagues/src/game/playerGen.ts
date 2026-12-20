@@ -1,3 +1,4 @@
+import { touchRoster } from './roster';
 import { TIERS } from './config';
 import { playerValue, wageFor } from './economy';
 import { personName } from './names';
@@ -132,6 +133,7 @@ export function generatePlayer(state: GameState, rng: Rng, o: PlayerGenOptions):
   };
   p.value = playerValue(p, o.season);
   state.players[id] = p;
+  touchRoster();
   return p;
 }
 

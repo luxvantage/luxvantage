@@ -7,6 +7,11 @@ import { attrRange, ensureTransfers, knowledgeOf, potentialRange, releaseCost, r
 import { useNav } from '../nav';
 import { store, useGame } from '../store';
 import { OvrGuess } from './Transfers';
+import { Portrait } from '../fx/Characters';
+import { appearanceFromSeed, moodFromMorale } from '../../game/appearance';
+import { Rng } from '../../game/rng';
+import { loanOutYouth, promoteYouth, releaseYouth, youthStars } from '../../game/youth';
+import { staffEffects } from '../../game/staff';
 
 export function PlayerScreen({ id }: { id: number }) {
   const state = useGame();
@@ -21,7 +26,7 @@ export function PlayerScreen({ id }: { id: number }) {
   return (
     <div className="screen player">
       <div className="player-head">
-        <div className="ph-num">{p.squadNumber || '–'}</div>
+        <Portrait spec={{ appearance: appearanceFromSeed(p.id), outfit: { kind: 'casual' }, mood: moodFromMorale(p.morale) }} size={72} className="ph-portrait" />
         <div className="ph-main">
           <h2>{p.first} {p.last}</h2>
           <div className="ph-sub">
@@ -37,6 +42,10 @@ export function PlayerScreen({ id }: { id: number }) {
       {p.injury && <div className="banner bad">✚ Injured: {p.injury.name} – about {Math.ceil(p.injury.days / 7)} week(s)</div>}
       {p.suspension > 0 && <div className="banner warn">Suspended for {p.suspension} match(es)</div>}
 
+      {isUser && <DevelopmentCard id={p.id} />}
+      {p.honours && p.honours.length > 0 && (
+        <Card title="Honours">{p.honours.map((h) => <div key={h} className="small-text">🏅 {h}</div>)}</Card>
+      )}
       <Card title="Profile">
         <div className="kv-grid">
           <span>Value</span><strong>{known >= 60 ? '' : '~'}{formatMoney(p.value)}</strong>
@@ -139,6 +148,20 @@ function TransferActions({ id }: { id: number }) {
   const mine = p.clubId === state.userClubId;
   const commit = (m: string | null) => { setMsg(m); store.bump(); void store.save(); };
   if (p.youth && !mine) return null;
+  if (mine && p.youth) {
+    const w = windowStatus(state);
+    return (
+      <Card title="Youth team">
+        <p className="small-text">Head of youth: {'★'.repeat(youthStars(state, p))}{'☆'.repeat(5 - youthStars(state, p))}{p.ystats ? ` · ${p.ystats.apps} youth games, ${p.ystats.goals} goals` : ''}</p>
+        <div className="row-gap wrap">
+          <button className="btn small primary" onClick={() => commit(promoteYouth(state, p.id) ?? 'He has joined the first-team squad.')}>Promote to first team</button>
+          <button className="btn small" onClick={() => commit(loanOutYouth(state, p.id, new Rng(state), w.open) ?? 'He is off on loan.')}>Send on loan</button>
+          <button className="btn small ghost" onClick={() => { const e = releaseYouth(state, p.id); commit(e); if (!e) nav.pop(); }}>Release</button>
+        </div>
+        {msg && <p className="small-text">{msg}</p>}
+      </Card>
+    );
+  }
   if (mine && p.loan) {
     return (
       <Card title="On loan with us">
@@ -181,6 +204,36 @@ function TransferActions({ id }: { id: number }) {
       </div>
       {p.clubId !== null && !w.open && <p className="muted tiny-text">Window closed: {w.name.toLowerCase()} opens in {w.opensIn} days.</p>}
       {msg && <p className="small-text">{msg}</p>}
+    </Card>
+  );
+}
+
+function DevelopmentCard({ id }: { id: number }) {
+  const state = useGame();
+  const p = state.players[id];
+  const start = p.ovrStart ?? p.ovr;
+  const diff = Math.round((p.ovr - start) * 10) / 10;
+  const a = age(state, p);
+  const club = p.clubId !== null ? state.clubs[p.clubId] : null;
+  const fx = club ? staffEffects(state, club.id) : null;
+  const room = p.potential - p.ovr;
+  const s = p.stats;
+  const games = p.youth ? p.ystats?.apps ?? 0 : s.apps + s.subApps;
+  let report: string;
+  if (a >= 30) report = a >= 33 ? 'He is past his best and losing pace. Retirement may not be far away.' : 'He is starting to lose a little pace, but experience keeps him going.';
+  else if (room <= 1) report = 'He has reached his ceiling: he will not get much better.';
+  else if (p.personality === 'lazy') report = 'Talented, but he does not work hard enough in training.';
+  else if (games < 5 && state.day > 120) report = 'He needs more games to keep improving.';
+  else if (room > 12 && a <= 21) report = 'Plenty of room to grow. Regular football and good coaching will bring him on.';
+  else report = 'He is still improving steadily.';
+  return (
+    <Card title="Development">
+      <div className="kv-grid">
+        <span>This season</span><strong className={`dev-change ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}`}>{diff > 0 ? '+' : ''}{diff.toFixed(1)} ({Math.round(start)} → {Math.round(p.ovr)})</strong>
+        <span>Personality</span><strong className="cap">{p.personality}</strong>
+        {fx && <><span>Coaching / training</span><strong>{fx.coaching} / level {club!.facilities.training}</strong></>}
+      </div>
+      <p className="small-text muted">Coach: “{report}”</p>
     </Card>
   );
 }

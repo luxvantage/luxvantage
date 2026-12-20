@@ -11,6 +11,8 @@ export function ClubTab() {
         <button className="btn" onClick={() => nav.push({ type: 'finances' })}>💷 Finances</button>
         <button className="btn" onClick={() => nav.push({ type: 'facilities' })}>🏗 Facilities</button>
         <button className="btn" onClick={() => nav.push({ type: 'stadium' })}>🏟 Stadium</button>
+        <button className="btn" onClick={() => nav.push({ type: 'staff' })}>🧑‍💼 Staff</button>
+        <button className="btn" onClick={() => nav.push({ type: 'youth' })}>🌱 Youth</button>
         <button className="btn" onClick={() => nav.push({ type: 'saves' })}>Save / load</button>
         <button className="btn" onClick={() => nav.push({ type: 'leagues' })}>Leagues</button>
         <button className="btn" onClick={() => nav.push({ type: 'history' })}>History</button>

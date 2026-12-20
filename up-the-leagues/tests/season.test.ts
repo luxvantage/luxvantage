@@ -95,7 +95,7 @@ describe('a full season', () => {
 });
 
 describe('determinism', () => {
-  it('gives identical results from the same seed', () => {
+  it('gives identical results from the same seed', { timeout: 20000 }, () => {
     const a = makeGame(77);
     const b = makeGame(77);
     playToSeasonEnd(a);

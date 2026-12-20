@@ -49,6 +49,7 @@ export function SquadScreen() {
   const state = useGame();
   const [sort, setSort] = useState<SortKey>('pos');
   const [view, setView] = useState<'first' | 'youth'>('first');
+  const nav = useNav();
   const all = clubPlayers(state, state.userClubId, true);
   const list = sortPlayers(state, all.filter((p) => (view === 'youth' ? p.youth : !p.youth)), sort);
   const wages = all.reduce((s, p) => s + (p.contract?.wage ?? 0), 0);
@@ -58,6 +59,7 @@ export function SquadScreen() {
         <button className={view === 'first' ? 'on' : ''} onClick={() => setView('first')}>First team ({all.filter((p) => !p.youth).length})</button>
         <button className={view === 'youth' ? 'on' : ''} onClick={() => setView('youth')}>Youth ({all.filter((p) => p.youth).length})</button>
       </div>
+      {view === 'youth' && <button className="btn small pad-x" onClick={() => nav.push({ type: 'youth' })}>🌱 Youth team, league and academy ›</button>}
       <div className="sort-row">
         <span className="muted">Sort:</span>
         {(['pos', 'ovr', 'age', 'fitness', 'morale', 'value'] as SortKey[]).map((k) => (

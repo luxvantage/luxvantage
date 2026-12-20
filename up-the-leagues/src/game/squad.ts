@@ -1,3 +1,4 @@
+import { playersOf } from './roster';
 import { FORMATIONS } from './formations';
 import { ratingAt } from './ratings';
 import type { FormationId, GameState, Player, Position } from './types';
@@ -9,14 +10,7 @@ export interface Lineup {
   bench: number[];
 }
 
-export const clubPlayers = (state: GameState, clubId: number, includeYouth = false): Player[] => {
-  const out: Player[] = [];
-  for (const id in state.players) {
-    const p = state.players[id];
-    if (p.clubId === clubId && (includeYouth || !p.youth)) out.push(p);
-  }
-  return out;
-};
+export const clubPlayers = (state: GameState, clubId: number, includeYouth = false): Player[] => playersOf(state, clubId, includeYouth);
 
 export const isAvailable = (p: Player) => !p.injury && p.suspension <= 0;
 

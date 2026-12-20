@@ -88,6 +88,16 @@ export interface Player {
   loan?: { parentClubId: number; wageShare: number };
   /** put up for sale / loan by his club */
   listed?: 'transfer' | 'loan';
+  /** club whose academy produced him */
+  academy?: number;
+  /** youth-team appearances and goals this season */
+  ystats?: { apps: number; goals: number };
+  /** a youngster sent out on loan: rejoins the youth team when he comes back */
+  loanYouth?: boolean;
+  /** overall at the start of the season (to show progress) */
+  ovrStart?: number;
+  /** awards won, e.g. "2027/28 Division Two Player of the Season" */
+  honours?: string[];
 }
 
 export interface CrestSpec {
@@ -364,7 +374,7 @@ export interface GameState {
   playoffs: PlayoffState[];
   userClubId: number;
   userManagerId: number;
-  nextIds: { player: number; manager: number; fixture: number; message: number };
+  nextIds: { player: number; manager: number; fixture: number; message: number; staff?: number };
   inbox: InboxMessage[];
   history: SeasonSummary[];
   /** phase marker: set to true once seasonEnd processed and before the July rollover */
@@ -374,6 +384,10 @@ export interface GameState {
   userTactics?: UserTactics;
   /** transfers, scouting and contract talks (created on first use) */
   transfers?: TransferState;
+  /** backroom staff of every club plus the unemployed pool (created on first use) */
+  staff?: Record<number, import('./staff').StaffMember>;
+  /** the user's youth league this season */
+  youthLeague?: import('./youth').YouthLeague;
 }
 
 export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'countered' | 'completed' | 'withdrawn' | 'expired' | 'collapsed';

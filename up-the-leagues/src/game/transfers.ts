@@ -1,7 +1,9 @@
+import { playersOf, touchRoster } from './roster';
 // Transfers: windows, budgets, scouting knowledge, bids between clubs, contract
 // talks with players, loans, listings, AI-to-AI business and contract renewals.
 // Every user action answers straight away; AI clubs act a little each day.
 
+import { staffEffects } from './staff';
 import { MAX_SQUAD, MIN_SQUAD, SQUAD_TEMPLATE, TIER_NAMES, TIERS } from './config';
 import { playerValue, roundMoney, wageFor, formatMoney } from './economy';
 import { dateToDay } from './fixtures';
@@ -141,7 +143,7 @@ export function scoutPlayer(state: GameState, pid: number): string | null {
   const t = ensureTransfers(state);
   if (t.scouts.length >= MAX_ACTIVE_SCOUTS) return `Your scouts are busy (${MAX_ACTIVE_SCOUTS} assignments at once).`;
   if (t.scouts.some((s) => s.playerId === pid)) return 'Already being scouted.';
-  const days = 7;
+  const days = Math.round(11 - staffEffects(state, state.userClubId).scouting / 16);
   t.scouts.push({ id: t.nextId++, kind: 'player', playerId: pid, daysLeft: days, total: days });
   return null;
 }
@@ -149,7 +151,7 @@ export function scoutPlayer(state: GameState, pid: number): string | null {
 export function scoutSearch(state: GameState, filter: ScoutAssignment['filter']): string | null {
   const t = ensureTransfers(state);
   if (t.scouts.length >= MAX_ACTIVE_SCOUTS) return `Your scouts are busy (${MAX_ACTIVE_SCOUTS} assignments at once).`;
-  const days = 14;
+  const days = Math.round(20 - staffEffects(state, state.userClubId).scouting / 12);
   t.scouts.push({ id: t.nextId++, kind: 'search', filter, daysLeft: days, total: days });
   return null;
 }
@@ -165,7 +167,7 @@ function finishScouting(state: GameState, a: ScoutAssignment) {
   if (a.kind === 'player' && a.playerId !== undefined) {
     const p = state.players[a.playerId];
     if (!p) return;
-    learn(state, p.id, 55);
+    learn(state, p.id, 30 + staffEffects(state, state.userClubId).scouting * 0.45);
     const r = ovrRange(state, p);
     const pot = potentialRange(state, p);
     addMessage(state, {
@@ -189,7 +191,7 @@ function finishScouting(state: GameState, a: ScoutAssignment) {
   const score = (p: Player) => p.ovr + Math.max(0, p.potential - p.ovr) * (age(state, p) < 23 ? 0.4 : 0.1) - (p.clubId !== null && state.clubs[p.clubId].tier < userClub.tier ? 3 : 0);
   candidates.sort((x, y) => score(y) - score(x));
   const found = candidates.slice(0, 6);
-  for (const p of found) learn(state, p.id, 45);
+  for (const p of found) learn(state, p.id, 22 + staffEffects(state, state.userClubId).scouting * 0.4);
   addMessage(state, {
     from: 'Chief Scout', category: 'scout', subject: `Scouting search: ${found.length} players to look at`,
     body: found.length
@@ -215,9 +217,7 @@ function verdict(state: GameState, p: Player) {
 // ---------------------------------------------------------------- helpers
 
 export function squadOf(state: GameState, clubId: number): Player[] {
-  const out: Player[] = [];
-  for (const id in state.players) { const p = state.players[id]; if (p.clubId === clubId && !p.youth) out.push(p); }
-  return out;
+  return playersOf(state, clubId, false);
 }
 
 function talks(state: GameState, pid: number) {
@@ -493,6 +493,7 @@ export function movePlayer(state: GameState, p: Player, toId: number, o: { fee: 
     p.contract = makeContract(p, o.wage ?? wageFor(p.ovr, buyer.tier), contractEnd(state, o.years ?? 2), o.releaseClause ?? null);
   }
   p.clubId = toId;
+  touchRoster();
   p.listed = undefined;
   p.youth = false;
   p.squadNumber = freeNumber(state, toId, p.position);
@@ -555,6 +556,7 @@ export function releasePlayer(state: GameState, pid: number): string | null {
   const t = ensureTransfers(state);
   t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: club.id, to: null, fee: 0 });
   p.clubId = null;
+  touchRoster();
   p.contract = null;
   p.listed = undefined;
   p.squadNumber = 0;
@@ -569,6 +571,7 @@ export function endLoan(state: GameState, pid: number) {
   const t = ensureTransfers(state);
   t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: p.clubId, to: p.loan.parentClubId, fee: 0, loan: true, loanReturn: true });
   p.clubId = p.loan.parentClubId;
+  touchRoster();
   p.loan = undefined;
   p.squadNumber = freeNumber(state, p.clubId, p.position);
 }
@@ -682,6 +685,7 @@ function aiTrim(state: GameState, club: Club) {
     const t = ensureTransfers(state);
     t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: club.id, to: null, fee: 0 });
     p.clubId = null; p.contract = null; p.squadNumber = 0; p.listed = undefined;
+    touchRoster();
   }
 }
 
@@ -755,7 +759,11 @@ export function seasonEndContracts(state: GameState, rng: Rng) {
     if (p.loan) {
       t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: p.clubId, to: p.loan.parentClubId, fee: 0, loan: true, loanReturn: true });
       p.clubId = p.loan.parentClubId;
+      touchRoster();
+  touchRoster();
       p.loan = undefined;
+      if (p.loanYouth && state.season + 1 - p.born < 20) { p.youth = true; p.squadNumber = 0; touchRoster(); }
+      p.loanYouth = undefined;
     }
   }
   const leaving: string[] = [];
@@ -768,6 +776,7 @@ export function seasonEndContracts(state: GameState, rng: Rng) {
       leaving.push(`${p.first} ${p.last}`);
       t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: p.clubId, to: null, fee: 0 });
       p.clubId = null; p.contract = null; p.squadNumber = 0; p.listed = undefined;
+      touchRoster();
       continue;
     }
     const keep = p.youth || (importance(state, p) > 0.25 && age(state, p) < 34 && rng.chance(0.85)) || rng.chance(0.35);
@@ -776,6 +785,7 @@ export function seasonEndContracts(state: GameState, rng: Rng) {
       p.contract.wage = Math.max(p.contract.wage, wageFor(p.ovr, club.tier));
     } else {
       p.clubId = null; p.contract = null; p.squadNumber = 0;
+      touchRoster();
     }
   }
   if (leaving.length) addMessage(state, { from: 'Club Secretary', category: 'transfer', subject: `${leaving.length} player${leaving.length > 1 ? 's' : ''} leave on free transfers`, body: `Their contracts have run out: ${leaving.join(', ')}.` });

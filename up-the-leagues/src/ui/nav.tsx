@@ -22,7 +22,9 @@ export type Screen =
   | { type: 'deal'; playerId: number }
   | { type: 'finances' }
   | { type: 'facilities' }
-  | { type: 'stadium' };
+  | { type: 'stadium' }
+  | { type: 'youth' }
+  | { type: 'staff' };
 
 interface NavValue {
   tab: Tab;

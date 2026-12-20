@@ -1,3 +1,4 @@
+import { staffWageBill } from './staff';
 // Club finances: match-day income, season tickets, TV, sponsors, merchandise, prize money,
 // weekly bills, bank loans, facility upgrades and stadium expansion.
 //
@@ -92,8 +93,6 @@ export const TV_MONEY = [8_000_000, 1_000_000, 300_000, 80_000, 25_000];
 export const PRIZE_POT = [12_000_000, 1_200_000, 250_000, 60_000, 15_000];
 const SPONSOR_BASE = [4_000_000, 800_000, 250_000, 70_000, 25_000];
 const MERCH_PER_FAN = [40, 12, 6, 4, 3];
-/** staff wages per week (replaced by real staff in stage 5) */
-const STAFF_WEEKLY = [60_000, 17_000, 5_000, 1_500, 500];
 /** ground upkeep per seat per week, for clubs without a stadium-builder ground */
 const UPKEEP_PER_SEAT = [0.5, 0.35, 0.25, 0.2, 0.15];
 const SPEND_PER_FAN = [5, 3.5, 2.5, 1.8, 1.2];
@@ -295,7 +294,7 @@ export function closePeriod(state: GameState, label: string) {
 
 // ---------------------------------------------------------------- weekly & monthly
 
-export function staffBill(club: Club): number { return Math.round(STAFF_WEEKLY[club.tier] * (0.7 + club.reputation / 200)); }
+export function staffBill(state: GameState, club: Club): number { return staffWageBill(state, club.id); }
 
 export function facilityUpkeep(club: Club): number {
   const f = club.facilities;
@@ -325,7 +324,7 @@ export function weeklyBills(state: GameState, club: Club, wages?: number): Weekl
   const overdraft = club.balance < 0 ? Math.round(-club.balance * OVERDRAFT_RATE / 52) : 0;
   return {
     wages: Math.round(w),
-    staff: staffBill(club),
+    staff: staffBill(state, club),
     upkeep: groundStats(club).upkeepWeekly + facilityUpkeep(club),
     loan: f.loan ? Math.min(f.loan.weekly - loanInterest, f.loan.principal) : 0,
     interest: loanInterest + overdraft,

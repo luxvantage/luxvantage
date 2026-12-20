@@ -34,3 +34,22 @@
 .fac-levels i.on { background: var(--accent); }
 .fac-levels i.building { background: repeating-linear-gradient(45deg, var(--accent) 0 3px, transparent 3px 6px); }
 .stadium-screen { padding-left: 0; padding-right: 0; }
+
+/* staff & youth */
+.staff-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(243,241,231,0.06); }
+.staff-row.dim { opacity: 0.55; }
+.staff-row .sr-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.staff-row .sr-name strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.staff-rating { min-width: 34px; text-align: center; font-weight: 800; border-radius: 8px; padding: 3px 6px; font-variant-numeric: tabular-nums; background: rgba(243,241,231,0.08); }
+.staff-rating.r-elite { background: #c6f432; color: #0b2a18; }
+.staff-rating.r-good { background: rgba(198,244,50,0.35); }
+.staff-rating.r-poor { color: #f0c27a; }
+.staff-rating.r-bad { color: #ff8a7a; }
+.stars { color: #c6f432; letter-spacing: 1px; }
+.stars .dim { color: rgba(243,241,231,0.18); }
+.youth-actions { padding: 6px 4px 12px; }
+.yfix { padding: 5px 0; border-bottom: 1px solid rgba(243,241,231,0.06); }
+.pad-x { margin: 0 12px 8px; }
+.ph-portrait { width: 72px; height: 72px; border-radius: 16px; background: rgba(0,0,0,0.18); flex: none; }
+.dev-change.up { color: #c6f432; }
+.dev-change.down { color: #ff8a7a; }

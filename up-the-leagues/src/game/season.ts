@@ -1,7 +1,10 @@
+import { touchRoster } from './roster';
 import { aiExpandGrounds, closePeriod, cupRoundFinance, financeDaily, financeMonthly, matchdayFinance, newSeasonFinance, seasonEndFinance } from './finance';
 import { contractReminders, newSeasonBudgets, seasonEndContracts, transferDaily } from './transfers';
 import { MATCHDAYS, MAX_SQUAD, MIN_SQUAD, PROMOTION_AUTO, RELEGATION, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { monthlyDevelopment } from './development';
+import { seasonEndStaff, staffEffects } from './staff';
+import { promoteForSquad, seasonEndYouth, startYouthLeague, youthDaily, youthDecisionReminder } from './youth';
 import { playerValue, refreshValues } from './economy';
 import { dateToDay, dayToDate, doubleRoundRobin, seasonLength } from './fixtures';
 import { addMessage } from './inbox';
@@ -45,6 +48,7 @@ export function startSeason(state: GameState) {
     const p = state.players[id];
     p.stats = emptyStats();
     p.yellowAccum = 0;
+    p.ovrStart = p.ovr;
   }
   const cal: CalendarEvent[] = [];
   for (const league of state.leagues) {
@@ -69,6 +73,7 @@ export function startSeason(state: GameState) {
   state.cup = { rounds: CUP_ROUNDS, alive: ranked, reached: {}, winner: null };
   for (const id of ranked) state.cup.reached[id] = 0;
   drawCupRound(state, rng, 0, ranked.slice(28));
+  if (state.userClubId !== undefined && state.clubs[state.userClubId]) startYouthLeague(state, rng);
 }
 
 export function cupRoundDay(state: GameState, round: number): number {
@@ -168,6 +173,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
   dailyUpdate(state, rng);
   transferDaily(state, rng);
   financeDaily(state, rng);
+  youthDaily(state, rng);
   state.day++;
   const date = dayToDate(state.season, state.day);
   if (date.getUTCDate() === 1) monthlyUpdate(state, rng);
@@ -200,8 +206,9 @@ function dailyUpdate(state: GameState, _rng: Rng) {
   for (const id in state.players) {
     const p = state.players[id];
     const medical = p.clubId !== null ? state.clubs[p.clubId].facilities.medical : 3;
+    const physio = p.clubId !== null ? staffEffects(state, p.clubId).physio : 20;
     if (p.injury) {
-      p.injury.days--;
+      p.injury.days -= _rng.chance(physio / 300 + medical * 0.015) ? 2 : 1;
       if (p.injury.days <= 0) {
         p.injury = null;
         p.fitness = Math.min(p.fitness, 75);
@@ -210,7 +217,7 @@ function dailyUpdate(state: GameState, _rng: Rng) {
         }
       }
     } else {
-      p.fitness = Math.min(100, p.fitness + 5 + p.attrs.stamina * 0.04 + medical * 0.25);
+      p.fitness = Math.min(100, p.fitness + 5 + p.attrs.stamina * 0.04 + medical * 0.25 + physio * 0.015);
     }
     p.sharpness = Math.max(0, p.sharpness - 0.6);
     p.morale += (60 - p.morale) * 0.01;
@@ -222,6 +229,7 @@ function monthlyUpdate(state: GameState, rng: Rng) {
   financeMonthly(state);
   refreshValues(state);
   contractReminders(state);
+  if (dayToDate(state.season, state.day).getUTCMonth() === 3) youthDecisionReminder(state);
 }
 
 // ---------------------------------------------------------------- cup
@@ -378,6 +386,8 @@ export function endSeason(state: GameState, rng: Rng) {
 
   state.history.push(summary);
   seasonEndContracts(state, rng);
+  seasonEndStaff(state, rng);
+  seasonEndYouth(state);
   retirements(state, rng);
   topUpSquads(state, rng);
   refreshValues(state);
@@ -406,12 +416,14 @@ function retirements(state: GameState, rng: Rng) {
     if (age >= 33) prob = 0.12 + (age - 33) * 0.17;
     if (p.position === 'GK') prob -= 0.08;
     if (p.clubId === null && age >= 30) prob += 0.35;
+    if (p.clubId === null && age < 30) prob = Math.max(prob, p.ovr < 50 ? 0.55 : 0.25); // drop out of the professional game
     if (age >= 39) prob = 1;
     if (prob > 0 && rng.chance(prob)) {
       if (p.clubId === state.userClubId) {
         addMessage(state, { from: 'Club Secretary', category: 'news', subject: `${p.first} ${p.last} retires`, body: `${p.first} ${p.last} has announced his retirement from professional football at the age of ${age}.` });
       }
       delete state.players[id];
+      touchRoster();
     }
   }
 }
@@ -432,9 +444,11 @@ export function topUpSquads(state: GameState, rng: Rng) {
     if (squad.length > MAX_SQUAD) {
       squad.sort((a, b) => a.ovr - b.ovr);
       for (const p of squad.slice(0, squad.length - MAX_SQUAD)) { p.clubId = null; p.contract = null; }
+      touchRoster();
     }
     const count = (pos: Position) => squad.filter((p) => p.position === pos && p.clubId === club.id).length;
     let size = Math.min(squad.length, MAX_SQUAD);
+    if (size < MIN_SQUAD && club.id !== state.userClubId) size += promoteForSquad(state, club.id, MIN_SQUAD - size);
     while (size < MIN_SQUAD) {
       // fill the most under-staffed position
       const pos = POS_LIST.sort((a, b) => count(a) / SQUAD_TEMPLATE[a] - count(b) / SQUAD_TEMPLATE[b])[0];

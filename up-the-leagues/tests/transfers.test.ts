@@ -1,3 +1,4 @@
+import { touchRoster } from '../src/game/roster';
 import { describe, expect, it } from 'vitest';
 import { advance, processDay } from '../src/game/season';
 import {
@@ -116,7 +117,7 @@ describe('completing deals', () => {
     const s = fresh();
     s.day = 120;
     const free = Object.values(s.players).find((x) => x.clubId === null && !x.youth)
-      ?? (() => { const p = target(s); p.clubId = null; p.contract = null; return p; })();
+      ?? (() => { const p = target(s); p.clubId = null; p.contract = null; touchRoster(); return p; })();
     free.personality = 'professional';
     free.ovr = Math.min(free.ovr, 50);
     const d = playerDemands(s, free, s.userClubId, 'free');
