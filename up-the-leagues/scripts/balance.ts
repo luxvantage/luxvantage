@@ -4,15 +4,21 @@
  *
  *   npm run balance            # 20 seasons, random seed
  *   npm run balance -- 10 42   # 10 seasons, seed 42
+ *   npm run balance -- 10 42 --bot   # a strong autopilot manages the user's club
  */
 import { TIER_COUNT, TIER_NAMES } from '../src/game/config';
 import { formatMoney } from '../src/game/economy';
 import { advance, processDay } from '../src/game/season';
 import type { GameState } from '../src/game/types';
 import { newGame } from '../src/game/world';
+import { takeJob } from '../src/game/board';
+import { ensureCareer } from '../src/game/career';
+import { autopilot, botStats } from './autopilot';
 
-const seasons = Number(process.argv[2] ?? 20);
-const seed = Number(process.argv[3] ?? Math.floor(Math.random() * 2 ** 31));
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const bot = process.argv.includes('--bot');
+const seasons = Number(args[0] ?? 20);
+const seed = Number(args[1] ?? Math.floor(Math.random() * 2 ** 31));
 
 const pct = (xs: number[], p: number) => {
   if (!xs.length) return NaN;
@@ -36,6 +42,12 @@ function ratingSnapshot(state: GameState) {
   return out;
 }
 
+function pickBottomClub(seed: number): number {
+  const w = newGame({ seed, managerName: 'x' });
+  const bottom = w.leagues[TIER_COUNT - 1].clubIds.map((id) => w.clubs[id]).sort((a, b) => a.reputation - b.reputation);
+  return bottom[Math.floor(bottom.length / 2)].id; // a mid-table club of the bottom tier
+}
+
 function balanceSnapshot(state: GameState) {
   return Array.from({ length: TIER_COUNT }, (_, t) => {
     const b = state.clubs.filter((c) => c.tier === t).map((c) => c.balance);
@@ -44,7 +56,9 @@ function balanceSnapshot(state: GameState) {
 }
 
 const t0 = Date.now();
-const state = newGame({ seed, managerName: 'Balance Bot' });
+// with --bot, start at the weakest-looking club of the bottom tier, as a player would to test the climb
+const state = newGame({ seed, managerName: 'Balance Bot', ...(bot ? { clubId: pickBottomClub(seed) } : {}) });
+const careerEvents: string[] = [];
 const startTier: Record<number, number> = Object.fromEntries(state.clubs.map((c) => [c.id, c.tier]));
 const initialRatings = ratingSnapshot(state);
 
@@ -56,7 +70,13 @@ const lowerTierCupWins: number[] = [];
 for (let s = 0; s < seasons; s++) {
   const season = state.season;
   for (let i = 0; i < 600 && state.season === season; i++) {
-    const r = advance(state);
+    if (bot) autopilot(state);
+    const r = advance(state, bot ? 1 : 400);
+    if (r === 'halt') {
+      if (state.careerOver) { careerEvents.push(`${state.season}: career over (${state.careerOver.reason}) - ${state.careerOver.text}`); state.careerOver = undefined; state.board = undefined; }
+      if (state.jobHunt) { const o = state.jobHunt.offers[0]; careerEvents.push(`${state.season}: sacked, ${o ? `took ${state.clubs[o.clubId].name}` : 'no offers'}`); if (o) takeJob(state, o.clubId); else state.jobHunt = undefined; }
+      continue;
+    }
     if (r === 'match') processDay(state);
     if (r === 'seasonEnd') {
       for (const f of state.fixtures) {
@@ -145,6 +165,18 @@ for (let t = 0; t < 5; t++) {
   const L = (c: (typeof cs)[number]) => c.finance!.lastSeason!;
   const sum = (o: Record<string, number | undefined>) => Object.values(o).reduce((a: number, b) => a + (b ?? 0), 0);
   out(`  ${padR(TIER_NAMES[t], 18)} ${pad(formatMoney(med(cs.map((c) => sum(L(c).in)))), 8)} / ${pad(formatMoney(med(cs.map((c) => sum(L(c).out)))), 8)}  · ${formatMoney(med(cs.map((c) => (L(c).in.gate ?? 0) + (L(c).in.seasonTickets ?? 0))))} · ${formatMoney(med(cs.map((c) => L(c).in.tv ?? 0)))} · ${formatMoney(med(cs.map((c) => L(c).in.sponsor ?? 0)))} · ${formatMoney(med(cs.map((c) => L(c).out.wages ?? 0)))} · ${med(cs.map((c) => c.finance!.lastAvgCrowd ?? 0)).toLocaleString()} / ${med(cs.map((c) => c.stadium.capacity)).toLocaleString()}`);
+}
+out();
+out(`User career${bot ? ' (autopilot)' : ' (no input: the assistant picks the team)'}`);
+{
+  const c = ensureCareer(state);
+  const line = c.seasons.map((x) => `${x.tier + 1}:${x.position}${x.promoted ? '▲' : x.relegated ? '▼' : ''}`).join(' ');
+  out(`  tier:position by season: ${line}`);
+  const top = c.seasons.findIndex((x) => x.tier === 0);
+  out(`  reached the Top Flight: ${top >= 0 ? `season ${top + 1}` : 'no'}; promotions ${c.seasons.filter((x) => x.promoted).length}, relegations ${c.seasons.filter((x) => x.relegated).length}, trophies ${c.trophies.length}`);
+  out(`  games ${c.games.p}, W${c.games.w} D${c.games.d} L${c.games.l}; spent ${formatMoney(c.spent)}, earned ${formatMoney(c.earned)}`);
+  for (const e of careerEvents) out(`  ${e}`);
+  if (bot) out(`  bot: ${botStats.signings} signings (${formatMoney(botStats.spent)}), ${botStats.sales} sales (${formatMoney(botStats.earned)}), ${botStats.staffHired} staff hired, ${botStats.builds} builds, ${botStats.promotedYouth} youth promoted`);
 }
 const u = state.clubs[state.userClubId];
 out(`  user club: ${u.name} (${TIER_NAMES[u.tier]}) balance ${formatMoney(u.balance)}, capacity ${u.stadium.capacity}`);
