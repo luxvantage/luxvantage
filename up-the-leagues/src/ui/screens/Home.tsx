@@ -14,6 +14,7 @@ import { MiniTable } from './League';
 import { bigGameReason, pendingPress, skipPress } from '../../game/press';
 import { confidenceLabel, ensureBoard } from '../../game/board';
 import { store } from '../store';
+import { fin } from '../../game/finance';
 
 export function compLabel(_state: GameState, f: Fixture): string {
   if (f.comp === 'league') return `${TIER_NAMES[f.tier]} · Matchday ${f.round}`;
@@ -89,7 +90,7 @@ export function HomeScreen() {
         <Card className="warn-card" title={board.warned === 'ultimatum' ? '⚠ Final warning from the board' : board.warned ? '⚠ The board is concerned' : '⚠ The club is in debt'}>
           <p className="small-text">
             {board.warned ? `Board confidence: ${confidenceLabel(board.confidence)} (${Math.round(board.confidence)}). ` : ''}
-            {club.balance < 0 ? (board.debtMonths >= 1 ? 'Clear the debt before the end of the month or the club goes into administration.' : 'If we are still in debt at the end of the month the board will issue a final warning.') : 'Results need to improve.'}
+            {club.balance < 0 && (fin(state, club.id).promotionCover?.left ?? 0) > 0 && (fin(state, club.id).promotionCover!.season >= state.season) ? 'We have just been promoted, so the board will cover the shortfall at the end of the month. ' : club.balance < 0 ? (board.debtMonths >= 1 ? 'Clear the debt before the end of the month or the club goes into administration.' : 'If we are still in debt at the end of the month the board will issue a final warning.') : 'Results need to improve.'}
           </p>
           <button className="btn" onClick={() => nav.push({ type: club.balance < 0 ? 'finances' : 'board' })}>{club.balance < 0 ? 'Finances' : 'Board'}</button>
         </Card>

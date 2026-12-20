@@ -4,7 +4,7 @@
 import { TIER_NAMES } from './config';
 import { careerFlushPlayers } from './career';
 import { formatMoney } from './economy';
-import { fin } from './finance';
+import { fin, promotionSupport } from './finance';
 import { addMessage } from './inbox';
 import { Rng, clamp } from './rng';
 import { leagueTable } from './table';
@@ -176,11 +176,13 @@ export function boardMonthly(state: GameState) {
     const pos = leagueTable(state, club.tier).findIndex((r) => r.clubId === club.id) + 1;
     nudge(state, clamp((b.goals[0].target - pos) * 0.45, -4, 3));
   }
-  if (club.balance < 0) nudge(state, -4);
   b.trend.push(Math.round(b.confidence));
   if (b.trend.length > 60) b.trend.shift();
+  // after a promotion the board covers shortfalls first
+  promotionSupport(state, club);
   // bankruptcy: in debt at the end of a month → final warning; still in debt a month later → administration
   if (club.balance < 0) {
+    nudge(state, -4);
     b.debtMonths++;
     if (b.debtMonths === 1) {
       addMessage(state, { from: 'Chairman', category: 'finance', subject: 'FINAL WARNING: we are in debt', body: `The club is ${formatMoney(-club.balance)} in the red. If we are still in debt at the end of next month, the club goes into administration and your time here is over. Sell players, cut wages or take a bank loan now.`, link: { type: 'finances' } });

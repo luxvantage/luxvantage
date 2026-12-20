@@ -4,7 +4,7 @@
  * It only uses the same actions the UI offers (bids, contracts, staff, buildings).
  */
 import { TIERS } from '../src/game/config';
-import { FACILITY_KEYS, MAX_FACILITY, buildGroundPart, canUpgradeFacility, facilityCost, fin, upgradeFacility } from '../src/game/finance';
+import { FACILITY_KEYS, MAX_FACILITY, expectedSeasonIncome, forecast, buildGroundPart, canUpgradeFacility, facilityCost, fin, upgradeFacility } from '../src/game/finance';
 import { takeJob } from '../src/game/board';
 import { clubPlayers } from '../src/game/squad';
 import { ALL_PARTS, complianceIssues, stadiumEffects, upgradeOption } from '../src/game/stadium';
@@ -123,7 +123,7 @@ function staff(s: GameState) {
   for (const role of STAFF_ROLES) {
     const pool = staffPool(s, role).filter((x) => willJoin(s, x, user.id).ok).sort((a, b) => b.rating - a.rating);
     for (const cand of pool) {
-      if (cand.wage * 52 > user.balance * 0.15) continue;
+      if (cand.wage * 52 > Math.max(0, spare(s)) * 0.3) continue;
       if (freeSlots(s, user.id, role) > 0) { if (!hireStaff(s, cand.id)) botStats.staffHired++; continue; }
       const mine = clubStaff(s, user.id).filter((x) => x.role === role).sort((a, b) => a.rating - b.rating);
       const worst = mine[0];
@@ -136,13 +136,22 @@ function staff(s: GameState) {
   }
 }
 
+/** Money we can spend on one-off things and still finish the season comfortably in credit. */
+function spare(s: GameState): number {
+  const user = s.clubs[s.userClubId];
+  const end = s.offseason ? user.balance : Math.min(user.balance, forecast(s).endBalance);
+  return end - expectedSeasonIncome(s, user) * 0.2;
+}
+
 function build(s: GameState) {
   const user = s.clubs[s.userClubId];
+  const money = spare(s);
   // facilities: training first, then academy / recruitment, medical
   for (const k of ['training', 'youthRecruitment', 'academy', 'medical'] as const) {
     const next = user.facilities[k] + 1;
+    if (money <= 0) break;
     if (next > MAX_FACILITY || canUpgradeFacility(s, user.id, k)) continue;
-    if (user.balance > facilityCost(next) * 4) { if (!upgradeFacility(s, user.id, k)) botStats.builds++; return; }
+    if (money > facilityCost(next) * 3) { if (!upgradeFacility(s, user.id, k)) botStats.builds++; return; }
   }
   // the ground: compliance first, then capacity when it is getting full
   const g = user.ground;
@@ -154,7 +163,7 @@ function build(s: GameState) {
   const opts = ALL_PARTS.map((part) => upgradeOption(g, part, user.tier)).filter((o) => o.to && !o.locked);
   opts.sort((a, b) => (b.capacityGain + b.incomeGain * 0.02) / Math.max(1, b.to!.cost) - (a.capacityGain + a.incomeGain * 0.02) / Math.max(1, a.to!.cost));
   for (const o of opts) {
-    if (o.to!.cost > user.balance * (issues ? 0.6 : 0.35)) continue;
+    if (o.to!.cost > Math.max(money * (issues ? 1 : 0.5), user.balance * 0.35)) continue;
     if (!buildGroundPart(s, o.part)) { botStats.builds++; return; }
   }
 }

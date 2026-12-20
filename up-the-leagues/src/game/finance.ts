@@ -15,11 +15,11 @@ import type { Club, Facilities, Fixture, GameState } from './types';
 
 // ---------------------------------------------------------------- types
 
-export type IncomeCat = 'gate' | 'seasonTickets' | 'tv' | 'prize' | 'cup' | 'sponsor' | 'merch' | 'transfers' | 'loan' | 'other';
+export type IncomeCat = 'gate' | 'seasonTickets' | 'tv' | 'prize' | 'promotion' | 'cup' | 'sponsor' | 'merch' | 'transfers' | 'loan' | 'other';
 export type ExpenseCat = 'wages' | 'staff' | 'transfers' | 'facilities' | 'upkeep' | 'interest' | 'loanRepay' | 'other';
 
 export const INCOME_LABELS: Record<IncomeCat, string> = {
-  gate: 'Match-day tickets', seasonTickets: 'Season tickets', tv: 'TV money', prize: 'League prize money', cup: 'Cup money',
+  gate: 'Match-day tickets', seasonTickets: 'Season tickets', tv: 'TV money', prize: 'League prize money', promotion: 'Promotion bonus & board support', cup: 'Cup money',
   sponsor: 'Sponsorship', merch: 'Merchandise', transfers: 'Player sales', loan: 'Bank loans', other: 'Other',
 };
 export const EXPENSE_LABELS: Record<ExpenseCat, string> = {
@@ -76,6 +76,8 @@ export interface ClubFinance {
   attGames: number;
   /** last season's average league crowd */
   lastAvgCrowd?: number;
+  /** after a promotion: the board covers shortfalls this season, up to `left` */
+  promotionCover?: { season: number; left: number };
   /** stadium upgrades that finished, waiting for their opening ceremony (user) */
   ceremonies?: PartId[];
 }
@@ -103,6 +105,8 @@ export const CUP_PRIZE = [2_000, 5_000, 10_000, 25_000, 60_000, 150_000, 500_000
 const CUP_RUNNER_UP = 200_000;
 const PLAYOFF_FINAL_PURSE = [0, 2_000_000, 500_000, 120_000, 40_000];
 export const LOAN_RATE = 0.07;
+/** One-off payment for winning promotion INTO this tier (index = new tier). */
+export const PROMOTION_BONUS = [12_000_000, 2_500_000, 600_000, 200_000, 0];
 const LOAN_WEEKS = 156;
 const OVERDRAFT_RATE = 0.12;
 
@@ -513,6 +517,13 @@ export function seasonEndFinance(state: GameState, tables: { clubId: number }[][
       addMoney(state, row.clubId, 'in', 'prize', Math.round(PRIZE_POT[tier] * share));
       const f = fin(state, row.clubId);
       const b = f.sponsor?.bonus;
+      if (promotedIds.has(row.clubId)) {
+        const newTier = Math.max(0, tier - 1);
+        const bonus = PROMOTION_BONUS[newTier];
+        addMoney(state, row.clubId, 'in', 'promotion', bonus);
+        f.promotionCover = { season: state.season + 1, left: bonus };
+        if (row.clubId === state.userClubId) addMessage(state, { from: 'Chairman', category: 'finance', subject: `Promotion bonus: ${formatMoney(bonus)}`, body: `The league has paid us a ${formatMoney(bonus)} promotion bonus to help with the step up to the ${TIER_NAMES[newTier]}.\n\nThe board will also stand behind you next season: if the club is short of money at the end of any month, we will cover it (up to another ${formatMoney(bonus)}), so going up can't put us into administration. Wage budgets are set by what we can expect to earn in the new division.` });
+      }
       if (b && ((b.condition === 'promotion' && promotedIds.has(row.clubId)) || (b.condition === 'topSix' && i < 6))) {
         addMoney(state, row.clubId, 'in', 'sponsor', b.amount);
         if (row.clubId === state.userClubId) addMessage(state, { from: 'Commercial Director', category: 'finance', subject: 'Sponsor bonus paid', body: `${f.sponsor!.name} have paid our ${formatMoney(b.amount)} bonus.` });
@@ -702,6 +713,34 @@ export function forecast(state: GameState): Forecast {
   const b = weeklyBills(state, club);
   const costs = weeks * (b.wages + b.staff + b.upkeep + b.interest + b.loan);
   return { endBalance: Math.round(club.balance + income - costs), income: Math.round(income), costs: Math.round(costs), weeks };
+}
+
+/** What a club can expect to earn in a season at its current level (no player sales, no cups). */
+export function expectedSeasonIncome(state: GameState, club: Club): number {
+  const f = fin(state, club.id);
+  const homeGames = state.leagues[club.tier].clubIds.length - 1;
+  const est = estimateCrowd(state, club, null, 'league', REF_PRICE[club.tier]);
+  const rows = state.leagues[club.tier].clubIds.length;
+  const prize = PRIZE_POT[club.tier] * ((rows + 1 - 10) / ((rows * (rows + 1)) / 2));
+  const sponsor = f.sponsor?.perSeason ?? sponsorValue(club);
+  const merch = supporters(club) * MERCH_PER_FAN[club.tier] * (0.8 + club.fanHappiness / 250);
+  return Math.round(TV_MONEY[club.tier] + sponsor + merch + prize + homeGames * (est.gate + est.spend));
+}
+
+/**
+ * Board support after a promotion: called at each month end. If the club is in debt
+ * and still covered, the board pays the shortfall (plus a small cushion).
+ * Returns true if the debt was cleared.
+ */
+export function promotionSupport(state: GameState, club: Club): boolean {
+  const f = fin(state, club.id);
+  const c = f.promotionCover;
+  if (!c || c.season < state.season || c.left <= 0 || club.balance >= 0) return false;
+  const pay = Math.min(c.left, roundMoney(-club.balance + Math.max(10_000, TV_MONEY[club.tier] * 0.1)));
+  addMoney(state, club.id, 'in', 'promotion', pay);
+  c.left -= pay;
+  if (club.id === state.userClubId) addMessage(state, { from: 'Chairman', category: 'finance', subject: `The board has covered a ${formatMoney(pay)} shortfall`, body: `As promised after promotion, the board has put ${formatMoney(pay)} into the club so we are not in debt.${c.left > 0 ? ` We can cover up to ${formatMoney(c.left)} more this season.` : ' That is all the support we can give: from now on, the normal debt rules apply.'} Keep an eye on the wage bill.` });
+  return club.balance >= 0;
 }
 
 export const tierName = (t: number) => TIER_NAMES[t];

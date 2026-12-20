@@ -101,3 +101,42 @@ describe('press, awards and career summary', () => {
     expect(e.best.length).toBeGreaterThan(0);
   });
 });
+
+describe('promotion support', () => {
+  it('pays a promotion bonus and the board covers debt the season after', async () => {
+    const { seasonEndFinance, fin, PROMOTION_BONUS } = await import('../src/game/finance');
+    const s = makeGame();
+    const club = s.clubs[s.userClubId];
+    const tables = s.leagues.map((l) => l.clubIds.map((clubId) => ({ clubId })));
+    const before = club.balance;
+    seasonEndFinance(s, tables, new Set([club.id]));
+    const bonus = PROMOTION_BONUS[club.tier - 1];
+    expect(club.balance).toBeGreaterThanOrEqual(before + bonus);
+    expect(s.inbox.some((m) => m.subject.startsWith('Promotion bonus'))).toBe(true);
+    // next season: debt at a month end is covered, no warning, no administration
+    s.season++;
+    club.balance = -50_000;
+    boardMonthly(s);
+    expect(club.balance).toBeGreaterThanOrEqual(0);
+    club.balance = -50_000;
+    boardMonthly(s);
+    expect(s.careerOver).toBeUndefined();
+    expect(s.inbox.some((m) => m.subject.startsWith('FINAL WARNING'))).toBe(false);
+    expect(fin(s, club.id).promotionCover!.left).toBeLessThan(bonus);
+    // the season after that, the normal rules apply again
+    s.season++;
+    club.balance = -50_000;
+    boardMonthly(s);
+    expect(s.inbox.some((m) => m.subject.startsWith('FINAL WARNING'))).toBe(true);
+  });
+
+  it('the wage budget is never more than the club can afford', async () => {
+    const { expectedSeasonIncome } = await import('../src/game/finance');
+    const { setBudget, wageBill } = await import('../src/game/transfers');
+    const s = makeGame();
+    const club = s.clubs[s.userClubId];
+    club.tier = 3; // as if just promoted
+    setBudget(s, club);
+    expect(club.wageBudget!).toBeLessThanOrEqual(Math.max(wageBill(s, club.id), (expectedSeasonIncome(s, club) * 0.8) / 52) + 100); // budgets round to £100
+  });
+});

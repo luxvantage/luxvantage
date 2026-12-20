@@ -9,7 +9,7 @@ import { fanEvent } from './board';
 import { MAX_SQUAD, MIN_SQUAD, SQUAD_TEMPLATE, TIER_NAMES, TIERS } from './config';
 import { playerValue, roundMoney, wageFor, formatMoney } from './economy';
 import { dateToDay } from './fixtures';
-import { addMoney } from './finance';
+import { addMoney, expectedSeasonIncome } from './finance';
 import { addMessage } from './inbox';
 import { Rng, clamp } from './rng';
 import type { AttrKey, Bid, Club, Contract, GameState, Player, Position, ScoutAssignment, TransferState } from './types';
@@ -46,7 +46,13 @@ export function setBudget(state: GameState, club: Club) {
   const bill = wageBill(state, club.id);
   const avg = wageFor(TIERS[club.tier].ratingMean, club.tier);
   // room for roughly three average signings on top of the current bill
-  club.wageBudget = roundMoney(Math.max(bill * 1.08 + avg * 3, avg * 25));
+  let wb = Math.max(bill * 1.08 + avg * 3, avg * 25);
+  if (club.id === state.userClubId) {
+    // never more than the club can afford: about 80% of expected income on player wages
+    const affordable = (expectedSeasonIncome(state, club) * 0.8) / 52;
+    wb = Math.max(bill, Math.min(wb, affordable));
+  }
+  club.wageBudget = roundMoney(wb);
 }
 
 /** Weeks of wages one pound of transfer budget buys when moving money between budgets. */
