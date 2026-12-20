@@ -11,6 +11,9 @@ import { Crest } from '../Crest';
 import { useNav } from '../nav';
 import { useGame } from '../store';
 import { MiniTable } from './League';
+import { bigGameReason, pendingPress, skipPress } from '../../game/press';
+import { confidenceLabel, ensureBoard } from '../../game/board';
+import { store } from '../store';
 
 export function compLabel(_state: GameState, f: Fixture): string {
   if (f.comp === 'league') return `${TIER_NAMES[f.tier]} · Matchday ${f.round}`;
@@ -32,6 +35,9 @@ export function HomeScreen() {
     .filter((f) => f.result && (f.home === club.id || f.away === club.id))
     .sort((a, b) => b.day - a.day)
     .slice(0, 5);
+
+  const press = pendingPress(state, next ?? undefined);
+  const board = ensureBoard(state);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     if (busy) return;
@@ -67,6 +73,25 @@ export function HomeScreen() {
       {!next && !state.offseason && (
         <Card title="No more matches">
           <p>Our season is finished. Other competitions are still being played.</p>
+        </Card>
+      )}
+
+      {press && (
+        <Card className="press-card" title="🎙 Press conference">
+          <p className="small-text">{bigGameReason(state, press)} The press want to hear from you before the game.</p>
+          <div className="row-gap">
+            <button className="btn primary" onClick={() => nav.push({ type: 'press' })}>Face the press</button>
+            <button className="btn ghost" onClick={() => { skipPress(state, press); store.bump(); }}>Send the assistant</button>
+          </div>
+        </Card>
+      )}
+      {(board.warned || club.balance < 0) && (
+        <Card className="warn-card" title={board.warned === 'ultimatum' ? '⚠ Final warning from the board' : board.warned ? '⚠ The board is concerned' : '⚠ The club is in debt'}>
+          <p className="small-text">
+            {board.warned ? `Board confidence: ${confidenceLabel(board.confidence)} (${Math.round(board.confidence)}). ` : ''}
+            {club.balance < 0 ? (board.debtMonths >= 1 ? 'Clear the debt before the end of the month or the club goes into administration.' : 'If we are still in debt at the end of the month the board will issue a final warning.') : 'Results need to improve.'}
+          </p>
+          <button className="btn" onClick={() => nav.push({ type: club.balance < 0 ? 'finances' : 'board' })}>{club.balance < 0 ? 'Finances' : 'Board'}</button>
         </Card>
       )}
 

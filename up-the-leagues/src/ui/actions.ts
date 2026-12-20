@@ -14,7 +14,7 @@ export async function continueGame(push: Push) {
   if (r === 'seasonEnd') {
     push({ type: 'seasonReview', season: s.history[s.history.length - 1].season });
     await store.save();
-  } else if (r === 'newSeason') {
+  } else if (r === 'newSeason' || r === 'halt') {
     await store.save();
   }
 }
@@ -23,6 +23,7 @@ export async function continueGame(push: Push) {
 export async function holiday(push: Push, onProgress?: (label: string) => void) {
   const s = store.state!;
   for (let i = 0; i < 200; i++) {
+    if (s.careerOver || s.jobHunt) break;
     if (userFixtureToday(s)) processDay(s);
     const r = advance(s);
     onProgress?.(`${s.day}`);
@@ -32,7 +33,7 @@ export async function holiday(push: Push, onProgress?: (label: string) => void) 
       await store.save();
       return;
     }
-    if (r === 'newSeason') break;
+    if (r === 'newSeason' || r === 'halt') break;
     if (i % 2 === 0) { store.bump(); await tick(); }
   }
   store.bump();

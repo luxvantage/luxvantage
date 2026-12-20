@@ -10,6 +10,8 @@ import type { Club, ClubColors, CrestSpec, FormationId, GameState, Manager, Posi
 import { startSeason } from './season';
 import { addMessage } from './inbox';
 import { ensureStaff } from './staff';
+import { ensureCareer } from './career';
+import { newBoardSeason } from './board';
 import { seedYouth } from './youth';
 
 export const GAME_VERSION = 1;
@@ -231,6 +233,8 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
   startSeason(state);
   newSeasonFinance(state);
   newSeasonBudgets(state);
+  ensureCareer(state);
+  newBoardSeason(state, 60);
   addMessage(state, {
     from: 'Chairman',
     category: 'board',

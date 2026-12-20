@@ -29,6 +29,9 @@ import { MatchViewerScreen } from './match/MatchViewer';
 import { PreMatchScreen } from './match/PreMatch';
 import { DealScreen } from './screens/Deal';
 import { SigningHost } from './fx/SigningHost';
+import { BoardScreen, JobsScreen, JobHuntOverlay } from './screens/Board';
+import { PressScreen } from './screens/Press';
+import { CareerOverScreen } from './screens/CareerOver';
 
 export function App() {
   useStoreVersion();
@@ -73,6 +76,9 @@ function renderScreen(s: Screen) {
     case 'stadium': return <StadiumScreen />;
     case 'youth': return <YouthScreen />;
     case 'staff': return <StaffScreen />;
+    case 'board': return <BoardScreen />;
+    case 'jobs': return <JobsScreen />;
+    case 'press': return <PressScreen />;
   }
 }
 
@@ -93,6 +99,7 @@ function Shell() {
   const club = state.clubs[state.userClubId];
   const top = nav.stack[nav.stack.length - 1];
   const unread = unreadCount(state);
+  if (state.careerOver) return <div className="shell"><CareerOverScreen /></div>;
   if (top?.type === 'match') return <div className="shell match-shell"><MatchViewerScreen /></div>;
   return (
     <div className="shell">
@@ -120,6 +127,7 @@ function Shell() {
         ))}
       </nav>
       <SigningHost />
+      {state.jobHunt && <JobHuntOverlay />}
     </div>
   );
 }

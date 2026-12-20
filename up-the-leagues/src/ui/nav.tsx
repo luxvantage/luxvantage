@@ -24,7 +24,10 @@ export type Screen =
   | { type: 'facilities' }
   | { type: 'stadium' }
   | { type: 'youth' }
-  | { type: 'staff' };
+  | { type: 'staff' }
+  | { type: 'board' }
+  | { type: 'jobs' }
+  | { type: 'press' };
 
 interface NavValue {
   tab: Tab;

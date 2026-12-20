@@ -5,6 +5,7 @@ import { Card, ClubLink } from '../components';
 import { useNav } from '../nav';
 import { useGame } from '../store';
 import { FullTable } from './League';
+import { AwardsBlock } from './Awards';
 
 export function SeasonReviewScreen({ season }: { season: number }) {
   const state = useGame();
@@ -42,6 +43,11 @@ export function SeasonReviewScreen({ season }: { season: number }) {
           </Card>
         );
       })}
+      {h.awards && h.awards.length > 0 && (
+        <Card title="🏅 Awards">
+          {[...h.awards].sort((a, b) => (a.tier === up?.tier ? -1 : b.tier === up?.tier ? 1 : a.tier - b.tier)).map((a) => <AwardsBlock key={a.tier} a={a} userClubId={h.userClubId} />)}
+        </Card>
+      )}
       {userTable && <Card title={`Final table: ${userTable.name}`}><FullTable state={state} rows={userTable.rows} tier={userTable.tier} /></Card>}
       <button className="btn primary big" onClick={() => nav.reset()}>Done</button>
     </div>

@@ -329,6 +329,7 @@ export interface SeasonSummary {
   topScorers: { tier: number; name: string; clubName: string; goals: number }[];
   userClubId: number;
   userPosition: { tier: number; position: number } | null;
+  awards?: import('./awards').TierAwards[];
 }
 
 export interface InboxMessage {
@@ -340,6 +341,8 @@ export interface InboxMessage {
   body: string;
   read: boolean;
   category: 'news' | 'board' | 'transfer' | 'injury' | 'scout' | 'finance' | 'youth' | 'staff' | 'match';
+  /** a screen to open from the message */
+  link?: { type: string; id?: number };
 }
 
 export interface CupState {
@@ -388,6 +391,16 @@ export interface GameState {
   staff?: Record<number, import('./staff').StaffMember>;
   /** the user's youth league this season */
   youthLeague?: import('./youth').YouthLeague;
+  board?: import('./board').BoardState;
+  fanLog?: import('./board').FanEvent[];
+  /** set while the user is out of work (sacked) and choosing a new club */
+  jobHunt?: { since: number; sackedFrom: number; offers: import('./board').JobOffer[] };
+  jobOffers?: import('./board').JobOffer[];
+  jobApps?: import('./board').JobApplication[];
+  vacancies?: import('./board').Vacancy[];
+  careerOver?: import('./board').CareerOver;
+  career?: import('./career').CareerLog;
+  press?: import('./press').PressState;
 }
 
 export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'countered' | 'completed' | 'withdrawn' | 'expired' | 'collapsed';

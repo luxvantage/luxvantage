@@ -3,6 +3,10 @@ import { aiExpandGrounds, closePeriod, cupRoundFinance, financeDaily, financeMon
 import { contractReminders, newSeasonBudgets, seasonEndContracts, transferDaily } from './transfers';
 import { MATCHDAYS, MAX_SQUAD, MIN_SQUAD, PROMOTION_AUTO, RELEGATION, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { monthlyDevelopment } from './development';
+import { aiManagerChanges, boardAfterMatch, boardDaily, boardMonthly, boardSeasonEnd, newBoardSeason, predictedPosition } from './board';
+import { careerAfterMatch, careerSeasonEnd } from './career';
+import { pressAfterMatch } from './press';
+import { seasonAwards } from './awards';
 import { seasonEndStaff, staffEffects } from './staff';
 import { promoteForSquad, seasonEndYouth, startYouthLeague, youthDaily, youthDecisionReminder } from './youth';
 import { playerValue, refreshValues } from './economy';
@@ -121,6 +125,11 @@ function playFixture(state: GameState, rng: Rng, f: Fixture, opts: DayOptions) {
   else sim = simulateQuick(state, rng, f, getLineup(state, f.home), getLineup(state, f.away), knockout);
   applyMatchResult(state, rng, f, sim);
   matchdayFinance(state, rng, f);
+  if (isUser) {
+    careerAfterMatch(state, f);
+    pressAfterMatch(state, f);
+    boardAfterMatch(state, f);
+  }
 }
 
 export function fixturesOnDay(state: GameState, day: number) {
@@ -174,6 +183,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
   transferDaily(state, rng);
   financeDaily(state, rng);
   youthDaily(state, rng);
+  boardDaily(state, rng);
   state.day++;
   const date = dayToDate(state.season, state.day);
   if (date.getUTCDate() === 1) monthlyUpdate(state, rng);
@@ -183,15 +193,17 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
     startSeason(state);
     newSeasonFinance(state);
     newSeasonBudgets(state);
+    if (!state.jobHunt && !state.careerOver) newBoardSeason(state, state.board?.confidence ?? 60);
     addMessage(state, { from: 'Fixtures Office', category: 'news', subject: 'New season fixtures released', body: `The fixtures for the new season are out. Our first league match is on matchday 1 in early August.` });
   }
 }
 
-export type AdvanceStop = 'match' | 'seasonEnd' | 'newSeason' | 'limit';
+export type AdvanceStop = 'match' | 'seasonEnd' | 'newSeason' | 'limit' | 'halt';
 
 /** Advance day by day until the user has a match today, the season ends, or a new season starts. */
 export function advance(state: GameState, maxDays = 400): AdvanceStop {
   for (let i = 0; i < maxDays; i++) {
+    if (state.careerOver || state.jobHunt) return 'halt';
     if (userFixtureToday(state)) return 'match';
     const seasonEnding = state.calendar.some((e) => e.day === state.day && e.kind === 'seasonEnd');
     const season = state.season;
@@ -229,6 +241,8 @@ function monthlyUpdate(state: GameState, rng: Rng) {
   financeMonthly(state);
   refreshValues(state);
   contractReminders(state);
+  boardMonthly(state);
+  aiManagerChanges(state, rng);
   if (dayToDate(state.season, state.day).getUTCMonth() === 3) youthDecisionReminder(state);
 }
 
@@ -374,6 +388,24 @@ export function endSeason(state: GameState, rng: Rng) {
       avgRating: s.rated ? Math.round((s.ratingSum / s.rated) * 100) / 100 : 0,
     });
   }
+
+  // awards (manager award goes to a big overachiever if there is one, else the champions)
+  const overachievers: number[] = [];
+  for (let tier = 0; tier < TIER_COUNT; tier++) {
+    let bestGap = 7, who: number | undefined;
+    tables[tier].forEach((row, i) => { const gap = predictedPosition(state, row.clubId) - (i + 1); if (gap > bestGap && i < 6) { bestGap = gap; who = row.clubId; } });
+    if (who !== undefined) overachievers[tier] = who;
+  }
+  summary.awards = seasonAwards(state, summary.champions.map((c) => c.clubId), overachievers);
+  const upUser = summary.userPosition;
+  if (upUser && !state.careerOver && !state.jobHunt) {
+    const uid = state.userClubId;
+    const promotedUser = newTier[uid] !== undefined && newTier[uid] < upUser.tier;
+    const relegatedUser = newTier[uid] !== undefined && newTier[uid] > upUser.tier;
+    careerSeasonEnd(state, { season: state.season, tier: upUser.tier, position: upUser.position, points: tables[upUser.tier][upUser.position - 1].pts, promoted: promotedUser || undefined, relegated: relegatedUser || undefined, champion: upUser.position === 1 || undefined });
+    boardSeasonEnd(state, upUser.position, upUser.tier, promotedUser, relegatedUser, upUser.position === 1);
+  }
+  aiManagerChanges(state, rng, true);
 
   // prize money and sponsor bonuses, by the final tables
   const promotedIds = new Set(Object.entries(newTier).filter(([id, t]) => t < state.clubs[Number(id)].tier).map(([id]) => Number(id)));

@@ -1,10 +1,11 @@
 import type { GameState } from '../game/types';
+import type { HallOfFameEntry } from '../game/career';
 import { TIER_NAMES } from '../game/config';
 import { formatDate } from '../game/fixtures';
 
 export const SLOT_COUNT = 5;
 const DB_NAME = 'up-the-leagues';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export interface SlotMeta {
   slot: number;
@@ -24,6 +25,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'slot' });
       if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
+      if (!db.objectStoreNames.contains('hof')) db.createObjectStore('hof', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -79,4 +81,17 @@ export async function deleteSlot(slot: number): Promise<void> {
     t.objectStore('state').delete(slot);
     t.objectStore('meta').delete(slot);
   });
+}
+
+export async function listHallOfFame(): Promise<HallOfFameEntry[]> {
+  const all = (await tx<HallOfFameEntry[]>(['hof'], 'readonly', (t) => t.objectStore('hof').getAll())) ?? [];
+  return all.sort((a, b) => b.rating - a.rating || b.savedAt - a.savedAt);
+}
+
+export async function addHallOfFame(e: HallOfFameEntry): Promise<void> {
+  await tx(['hof'], 'readwrite', (t) => { t.objectStore('hof').put(e); });
+}
+
+export async function removeHallOfFame(id: number): Promise<void> {
+  await tx(['hof'], 'readwrite', (t) => { t.objectStore('hof').delete(id); });
 }

@@ -4,6 +4,8 @@ import { playersOf, touchRoster } from './roster';
 // Every user action answers straight away; AI clubs act a little each day.
 
 import { staffEffects } from './staff';
+import { careerTransfer } from './career';
+import { fanEvent } from './board';
 import { MAX_SQUAD, MIN_SQUAD, SQUAD_TEMPLATE, TIER_NAMES, TIERS } from './config';
 import { playerValue, roundMoney, wageFor, formatMoney } from './economy';
 import { dateToDay } from './fixtures';
@@ -492,6 +494,9 @@ export function movePlayer(state: GameState, p: Player, toId: number, o: { fee: 
     p.loan = undefined;
     p.contract = makeContract(p, o.wage ?? wageFor(p.ovr, buyer.tier), contractEnd(state, o.years ?? 2), o.releaseClause ?? null);
   }
+  careerTransfer(state, p, fromId, toId, o.fee, o.kind);
+  if (fromId === state.userClubId && o.kind === 'transfer' && fromId !== null && squadOf(state, fromId).every((x) => x.ovr <= p.ovr)) fanEvent(state, fromId, -6, `Sold our best player, ${p.last}`);
+  if (toId === state.userClubId && o.kind !== 'loan' && p.ovr >= TIERS[buyer.tier].ratingMean + 7) fanEvent(state, toId, 3, `Signed ${p.last}`);
   p.clubId = toId;
   touchRoster();
   p.listed = undefined;

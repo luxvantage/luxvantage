@@ -7,10 +7,11 @@ import { createWorld, newGame } from '../game/world';
 import { SLOT_COUNT, deleteSlot, listSlots, loadGame, type SlotMeta } from '../storage/saves';
 import { Crest } from './Crest';
 import { store } from './store';
+import { HallOfFame } from './screens/CareerOver';
 
 export function StartScreen() {
   const [slots, setSlots] = useState<(SlotMeta | null)[]>([]);
-  const [mode, setMode] = useState<'menu' | 'new'>('menu');
+  const [mode, setMode] = useState<'menu' | 'new' | 'hof'>('menu');
   const [busy, setBusy] = useState(false);
 
   const refresh = () => listSlots().then(setSlots).catch(() => setSlots(Array(SLOT_COUNT).fill(null)));
@@ -23,6 +24,7 @@ export function StartScreen() {
     if (s) store.set(s, slot);
   };
 
+  if (mode === 'hof') return <HallOfFame onBack={() => setMode('menu')} />;
   if (mode === 'new') return <NewGame slots={slots} onCancel={() => setMode('menu')} />;
 
   return (
@@ -33,6 +35,7 @@ export function StartScreen() {
         <p>From the National Division to the Top Flight.</p>
       </div>
       <button className="btn primary big" onClick={() => setMode('new')}>New career</button>
+      <button className="btn big hof-btn" onClick={() => setMode('hof')}>🏆 Hall of Fame</button>
       <h3 className="section-title">Saved games</h3>
       <div className="slots">
         {slots.map((m, i) => (
