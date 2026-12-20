@@ -80,7 +80,7 @@ export function randomPersonality(rng: Rng): Personality {
 
 export function generatePotential(rng: Rng, ovr: number, age: number): number {
   let pot: number;
-  if (age <= 23) pot = ovr + Math.max(0, rng.normal((24 - age) * 2.4, 7));
+  if (age <= 23) pot = ovr + Math.max(0, rng.normal((24 - age) * 2.0, 6));
   else if (age <= 27) pot = ovr + Math.abs(rng.normal(0, 2.5));
   else pot = ovr;
   return Math.round(clamp(pot, ovr, 99));

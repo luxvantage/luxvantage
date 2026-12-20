@@ -229,6 +229,11 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
   if (club.tier === TIER_COUNT - 1) {
     club.ground = grassrootsStadium(club.name);
     club.stadium.capacity = 300;
+    // a grassroots club pays its players part-time wages: about what a small ground can support
+    const squad = Object.values(state.players).filter((p) => p.clubId === clubId && p.contract);
+    const bill = squad.reduce((a, p) => a + p.contract!.wage, 0);
+    const target = 3_100; // £ a week, about £160k a season
+    if (bill > target) for (const p of squad) p.contract!.wage = Math.max(30, Math.round((p.contract!.wage * target) / bill / 10) * 10);
   }
   startSeason(state);
   newSeasonFinance(state);
@@ -241,5 +246,14 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
     subject: `Welcome to ${club.name}`,
     body: `Welcome to ${club.stadium.name}, ${opts.managerName}. We play in the ${TIER_NAMES[club.tier]}, and the fans dream of climbing up the leagues. Get to know the squad, then press Continue to get to our first match.`,
   });
+  if (club.ground) {
+    addMessage(state, {
+      from: 'Chairman',
+      category: 'finance',
+      subject: 'Our ground is far too small',
+      body: `Our ground only holds ${club.stadium.capacity} people, but over a thousand would come if they could get in. Right now the wage bill is bigger than our income, so this is the first thing to fix.\n\nGrass banks are cheap (about £5,000 each, ready in ten days) and each one lets in a few hundred more fans. Go to Club → Stadium and build them on all four sides straight away.`,
+      link: { type: 'stadium' },
+    });
+  }
   return state;
 }

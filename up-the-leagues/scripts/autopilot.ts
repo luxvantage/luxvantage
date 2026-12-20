@@ -4,7 +4,7 @@
  * It only uses the same actions the UI offers (bids, contracts, staff, buildings).
  */
 import { TIERS } from '../src/game/config';
-import { FACILITY_KEYS, MAX_FACILITY, expectedSeasonIncome, forecast, buildGroundPart, canUpgradeFacility, facilityCost, fin, upgradeFacility } from '../src/game/finance';
+import { FACILITY_KEYS, MAX_FACILITY, maxLoan, takeLoan, baseDemand, expectedSeasonIncome, forecast, weeklyBills, buildGroundPart, canUpgradeFacility, facilityCost, upgradeFacility } from '../src/game/finance';
 import { takeJob } from '../src/game/board';
 import { clubPlayers } from '../src/game/squad';
 import { ALL_PARTS, complianceIssues, stadiumEffects, upgradeOption } from '../src/game/stadium';
@@ -16,8 +16,8 @@ import type { GameState, Player, Position } from '../src/game/types';
 const NEED: Record<Position, number> = { GK: 2, CB: 4, FB: 4, DM: 2, CM: 3, AM: 2, W: 3, ST: 3 };
 const age = (s: GameState, p: Player) => s.season - p.born;
 
-export interface BotStats { signings: number; spent: number; sales: number; earned: number; staffHired: number; builds: number; promotedYouth: number; sackings: number }
-export const botStats: BotStats = { signings: 0, spent: 0, sales: 0, earned: 0, staffHired: 0, builds: 0, promotedYouth: 0, sackings: 0 };
+export interface BotStats { signings: number; spent: number; sales: number; earned: number; staffHired: number; builds: number; promotedYouth: number; sackings: number; loans: number }
+export const botStats: BotStats = { signings: 0, spent: 0, sales: 0, earned: 0, staffHired: 0, builds: 0, promotedYouth: 0, sackings: 0, loans: 0 };
 
 /** Value of a player to us: ability now, a bit of potential for the young. */
 const worth = (s: GameState, p: Player) => p.ovr + (age(s, p) <= 23 ? Math.max(0, p.potential - p.ovr) * 0.25 : 0) - (age(s, p) >= 31 ? (age(s, p) - 30) * 1.5 : 0);
@@ -30,31 +30,30 @@ function positionDepth(s: GameState, squad: Player[]) {
 }
 
 /** The weakest "first choice" slot: the player we most want to replace. */
-function weakestSlot(s: GameState, squad: Player[]): { pos: Position; level: number } | null {
+function weakestSlots(s: GameState, squad: Player[]): { pos: Position; level: number }[] {
   const by = positionDepth(s, squad);
-  let worst: { pos: Position; level: number } | null = null;
+  const out: { pos: Position; level: number }[] = [];
   for (const pos of Object.keys(NEED) as Position[]) {
     const list = by[pos] ?? [];
     const starters = Math.max(1, Math.ceil(NEED[pos] / 2));
-    const level = list.length >= starters ? worth(s, list[starters - 1]) : 0;
-    if (!worst || level < worst.level) worst = { pos, level };
+    out.push({ pos, level: list.length >= starters ? worth(s, list[starters - 1]) : 0 });
   }
-  return worst;
+  return out.sort((a, b) => a.level - b.level);
 }
 
 function tryBuy(s: GameState): boolean {
   const user = s.clubs[s.userClubId];
   const squad = clubPlayers(s, user.id);
   if (squad.length >= 30) return false;
-  const need = weakestSlot(s, squad);
-  if (!need) return false;
+  const needs = weakestSlots(s, squad).slice(0, 3);
   const budget = user.transferBudget ?? 0;
   const wageRoom = (user.wageBudget ?? 0) - wageBill(s, user.id);
   const t = ensureTransfers(s);
   const cands: { p: Player; fee: number; gain: number }[] = [];
   for (const id in s.players) {
     const p = s.players[id];
-    if (p.position !== need.pos || p.youth || p.clubId === user.id || p.loan || p.injury) continue;
+    const need = needs.find((n) => n.pos === p.position);
+    if (!need || p.youth || p.clubId === user.id || p.loan || p.injury) continue;
     if (age(s, p) > 31) continue;
     const gain = worth(s, p) - need.level;
     if (gain < 3) continue;
@@ -94,12 +93,18 @@ function trim(s: GameState) {
     const list = by[pos] ?? [];
     for (const p of list.slice(NEED[pos])) if (!p.listed) setListed(s, p.id, 'transfer');
   }
+  if (spare(s) < 0) {
+    const top11 = new Set(squad.sort((a, c) => worth(s, c) - worth(s, a)).slice(0, 11).map((p) => p.id));
+    for (const p of squad) if (!top11.has(p.id) && !p.listed && (p.contract?.wage ?? 0) > 0) setListed(s, p.id, 'transfer');
+  }
   // answer offers: sell anyone listed; sell stars only for big money
   const t = ensureTransfers(s);
   for (const b of t.bids.filter((x) => x.sellerId === user.id && x.status === 'pending')) {
     const p = s.players[b.playerId];
     const listed = p.listed === 'transfer';
-    const accept = b.kind === 'transfer' && (listed || b.fee >= p.value * 1.8);
+    const regular = clubPlayers(s, user.id).sort((a, c) => worth(s, c) - worth(s, a)).slice(0, 14).includes(p);
+    const broke = spare(s) < 0 && !clubPlayers(s, user.id).sort((a, c) => worth(s, c) - worth(s, a)).slice(0, 11).includes(p);
+    const accept = b.kind === 'transfer' && (broke || (listed && !regular) || (b.fee >= p.value * 2.5 && b.fee >= (user.transferBudget ?? 0) * 0.5));
     respondToOffer(s, b.id, accept ? 'accept' : 'reject');
     if (accept) { botStats.sales++; botStats.earned += b.fee; }
   }
@@ -114,6 +119,8 @@ function renewals(s: GameState) {
     if (rank < 0 || rank >= NEED[p.position] || age(s, p) >= 33) continue;
     const d = playerDemands(s, p, user.id, 'renew');
     if (!d.interested) continue;
+    const raise = d.wage - (p.contract?.wage ?? 0);
+    if (raise > 0 && wageBill(s, user.id) + raise > (expectedSeasonIncome(s, user) * 0.65) / 52) continue;
     offerContract(s, p.id, { wage: d.wage, years: Math.min(d.maxYears, 3), releaseClause: null }, 'renew');
   }
 }
@@ -139,7 +146,13 @@ function staff(s: GameState) {
 /** Money we can spend on one-off things and still finish the season comfortably in credit. */
 function spare(s: GameState): number {
   const user = s.clubs[s.userClubId];
-  const end = s.offseason ? user.balance : Math.min(user.balance, forecast(s).endBalance);
+  let end: number;
+  if (s.offseason) {
+    // summer: next season's bills against next season's income
+    const b = weeklyBills(s, user);
+    end = user.balance + expectedSeasonIncome(s, user) - 52 * (b.wages + b.staff + b.upkeep + b.interest + b.loan);
+    end = Math.min(user.balance, end);
+  } else end = Math.min(user.balance, forecast(s).endBalance);
   return end - expectedSeasonIncome(s, user) * 0.2;
 }
 
@@ -151,20 +164,22 @@ function build(s: GameState) {
     const next = user.facilities[k] + 1;
     if (money <= 0) break;
     if (next > MAX_FACILITY || canUpgradeFacility(s, user.id, k)) continue;
-    if (money > facilityCost(next) * 3) { if (!upgradeFacility(s, user.id, k)) botStats.builds++; return; }
+    if (money > facilityCost(next) * 3) { if (!upgradeFacility(s, user.id, k)) botStats.builds++; break; }
   }
   // the ground: compliance first, then capacity when it is getting full
   const g = user.ground;
   if (!g) return;
-  const f = fin(s, user.id);
-  const fill = f.attGames ? f.attSum / f.attGames / Math.max(1, stadiumEffects(g).capacity) : (f.lastAvgCrowd ?? 0) / Math.max(1, stadiumEffects(g).capacity);
+  const cap = stadiumEffects(g).capacity;
+  const demand = baseDemand(s, user, null);
   const issues = complianceIssues(g, user.tier).length > 0;
-  if (!issues && fill < 0.85) return;
-  const opts = ALL_PARTS.map((part) => upgradeOption(g, part, user.tier)).filter((o) => o.to && !o.locked);
+  if (!issues && demand < cap * 0.9) return;
+  const opts = ALL_PARTS.map((part) => upgradeOption(g, part, user.tier)).filter((o) => o.to && !o.locked && (o.capacityGain > 0 || issues));
   opts.sort((a, b) => (b.capacityGain + b.incomeGain * 0.02) / Math.max(1, b.to!.cost) - (a.capacityGain + a.incomeGain * 0.02) / Math.max(1, a.to!.cost));
+  let started = 0;
   for (const o of opts) {
+    if (started >= 3) break;
     if (o.to!.cost > Math.max(money * (issues ? 1 : 0.5), user.balance * 0.35)) continue;
-    if (!buildGroundPart(s, o.part)) { botStats.builds++; return; }
+    if (!buildGroundPart(s, o.part)) { botStats.builds++; started++; }
   }
 }
 
@@ -198,7 +213,9 @@ export function autopilot(s: GameState) {
   // budget: put spare transfer money into wages if the wage budget is the bottleneck
   if (w.open && s.day % 3 === 0) {
     const wageRoom = (user.wageBudget ?? 0) - wageBill(s, user.id);
-    if (wageRoom < 300 && (user.transferBudget ?? 0) > 50_000) shiftBudget(s, 300);
+    // ...but never let wages run past about 70% of what the club earns
+    const wageCap = (expectedSeasonIncome(s, user) * 0.6) / 52;
+    if (wageRoom < 300 && (user.transferBudget ?? 0) > 50_000 && wageBill(s, user.id) + 300 < wageCap && spare(s) > 300 * 52) shiftBudget(s, 300);
     trim(s);
     for (let i = 0; i < 2; i++) if (!tryBuy(s)) break;
   } else if (s.day % 7 === 0) {
@@ -206,7 +223,13 @@ export function autopilot(s: GameState) {
     trim(s);
     tryBuy(s);
   }
-  if (s.day % 30 === 5) { staff(s); build(s); renewals(s); }
+  // in the red: a human would answer the board's final warning with a bank loan
+  if (user.balance < 0 && !user.finance?.loan) {
+    const amount = Math.min(maxLoan(s, user.id), Math.round((-user.balance + 100_000) / 10_000) * 10_000);
+    if (!takeLoan(s, amount)) botStats.loans++;
+  }
+  if (s.day % 30 === 5) { staff(s); renewals(s); }
+  if (s.day % 10 === 3) build(s);
   if (s.day % 30 === 20) youth(s);
 }
 

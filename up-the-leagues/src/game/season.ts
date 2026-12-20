@@ -487,7 +487,7 @@ export function topUpSquads(state: GameState, rng: Rng) {
       const mean = TIERS[club.tier].ratingMean;
       const age = rng.int(17, 19);
       const ovr = mean - 13 + rng.normal(0, 4) + (club.facilities.academy - 5) * 0.6;
-      const potential = mean + rng.normal(1, 7) + (club.facilities.youthRecruitment - 5) * 0.8;
+      const potential = mean + rng.normal(-3, 6) + (club.facilities.youthRecruitment - 5) * 0.8;
       const p = generatePlayer(state, rng, { position: pos, ovr, age, clubId: club.id, tier: club.tier, season: state.season + 1, potential });
       p.born = state.season + 1 - age;
       p.value = playerValue(p, state.season);

@@ -73,7 +73,7 @@ for (let s = 0; s < seasons; s++) {
     if (bot) autopilot(state);
     const r = advance(state, bot ? 1 : 400);
     if (r === 'halt') {
-      if (state.careerOver) { careerEvents.push(`${state.season}: career over (${state.careerOver.reason}) - ${state.careerOver.text}`); state.careerOver = undefined; state.board = undefined; }
+      if (state.careerOver) { const L = state.clubs[state.userClubId].finance?.season; const top = (d: 'in' | 'out') => Object.entries(L?.[d] ?? {}).sort((a, b) => (b[1] as number) - (a[1] as number)).slice(0, 5).map(([k, v]) => `${k} ${formatMoney(v as number)}`).join(', '); careerEvents.push(`${state.season} day ${state.day}: career over (${state.careerOver.reason}) - ${state.careerOver.text}${bot ? `\n      in: ${top('in')}\n      out: ${top('out')}` : ''}`); state.careerOver = undefined; state.board = undefined; { const c = state.clubs[state.userClubId]; if (c.balance < 0) c.balance = 0; } }
       if (state.jobHunt) { const o = state.jobHunt.offers[0]; careerEvents.push(`${state.season}: sacked, ${o ? `took ${state.clubs[o.clubId].name}` : 'no offers'}`); if (o) takeJob(state, o.clubId); else state.jobHunt = undefined; }
       continue;
     }
@@ -176,7 +176,7 @@ out(`User career${bot ? ' (autopilot)' : ' (no input: the assistant picks the te
   out(`  reached the Top Flight: ${top >= 0 ? `season ${top + 1}` : 'no'}; promotions ${c.seasons.filter((x) => x.promoted).length}, relegations ${c.seasons.filter((x) => x.relegated).length}, trophies ${c.trophies.length}`);
   out(`  games ${c.games.p}, W${c.games.w} D${c.games.d} L${c.games.l}; spent ${formatMoney(c.spent)}, earned ${formatMoney(c.earned)}`);
   for (const e of careerEvents) out(`  ${e}`);
-  if (bot) out(`  bot: ${botStats.signings} signings (${formatMoney(botStats.spent)}), ${botStats.sales} sales (${formatMoney(botStats.earned)}), ${botStats.staffHired} staff hired, ${botStats.builds} builds, ${botStats.promotedYouth} youth promoted`);
+  if (bot) out(`  bot: ${botStats.signings} signings (${formatMoney(botStats.spent)}), ${botStats.sales} sales (${formatMoney(botStats.earned)}), ${botStats.staffHired} staff hired, ${botStats.builds} builds, ${botStats.promotedYouth} youth promoted, ${botStats.loans} loans`);
 }
 const u = state.clubs[state.userClubId];
 out(`  user club: ${u.name} (${TIER_NAMES[u.tier]}) balance ${formatMoney(u.balance)}, capacity ${u.stadium.capacity}`);

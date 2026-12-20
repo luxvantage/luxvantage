@@ -8,12 +8,12 @@ const PERSONALITY_DECLINE = { professional: 0.8, ambitious: 0.95, loyal: 1.0, la
 
 /** Yearly overall gain for a young player with plenty of headroom. */
 export function yearlyGrowth(age: number): number {
-  if (age <= 18) return 6;
-  if (age <= 20) return 5;
-  if (age <= 22) return 3.8;
-  if (age <= 24) return 2.4;
-  if (age <= 26) return 1.3;
-  if (age <= 28) return 0.5;
+  if (age <= 18) return 5;
+  if (age <= 20) return 4.2;
+  if (age <= 22) return 3.1;
+  if (age <= 24) return 1.9;
+  if (age <= 26) return 1.0;
+  if (age <= 28) return 0.4;
   return 0;
 }
 
@@ -21,8 +21,8 @@ export function yearlyGrowth(age: number): number {
 export function yearlyDecline(age: number, isGK: boolean): number {
   const a = isGK ? age - 2 : age;
   if (a < 30) return 0;
-  if (a <= 31) return 1.3;
-  if (a <= 33) return 2.6;
+  if (a <= 31) return 1.7;
+  if (a <= 33) return 2.8;
   if (a <= 35) return 4;
   return 6;
 }

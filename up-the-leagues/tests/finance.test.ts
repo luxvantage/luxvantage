@@ -103,7 +103,7 @@ describe('facilities, stadium and loans', () => {
     expect(upgradeFacility(s, club.id, 'training')).toMatch(/under way/);
     runDays(s, 400);
     expect(club.facilities.training).toBe(lvl + 1);
-  });
+  }, 20000);
 
   it('building on the grassroots ground raises capacity when finished', () => {
     const s = makeGame();

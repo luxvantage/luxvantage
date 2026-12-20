@@ -47,10 +47,16 @@ export function setBudget(state: GameState, club: Club) {
   const avg = wageFor(TIERS[club.tier].ratingMean, club.tier);
   // room for roughly three average signings on top of the current bill
   let wb = Math.max(bill * 1.08 + avg * 3, avg * 25);
-  if (club.id === state.userClubId) {
-    // never more than the club can afford: about 80% of expected income on player wages
-    const affordable = (expectedSeasonIncome(state, club) * 0.8) / 52;
-    wb = Math.max(bill, Math.min(wb, affordable));
+  if (club.id !== state.userClubId) {
+    // AI boards keep player wages to about 60% of what the club earns
+    const affordable = (expectedSeasonIncome(state, club) * 0.6) / 52;
+    wb = Math.min(wb, Math.max(affordable, club.balance > 0 ? bill * 0.98 : bill * 0.9));
+  } else {
+    // never more than the club can afford: about 65% of expected income on player wages (ground and staff need the rest)
+    const affordable = (expectedSeasonIncome(state, club) * 0.65) / 52;
+    // with money in the bank there is always room for a couple of signings
+    const cushion = club.balance > avg * 4 * 52 * 1.5 ? bill + avg * 4 : bill;
+    wb = Math.max(cushion, Math.min(wb, affordable));
   }
   club.wageBudget = roundMoney(wb);
 }
@@ -771,7 +777,6 @@ export function seasonEndContracts(state: GameState, rng: Rng) {
       t.log.push({ season: state.season, day: state.day, playerId: p.id, name: `${p.first} ${p.last}`, from: p.clubId, to: p.loan.parentClubId, fee: 0, loan: true, loanReturn: true });
       p.clubId = p.loan.parentClubId;
       touchRoster();
-  touchRoster();
       p.loan = undefined;
       if (p.loanYouth && state.season + 1 - p.born < 20) { p.youth = true; p.squadNumber = 0; touchRoster(); }
       p.loanYouth = undefined;
@@ -790,10 +795,14 @@ export function seasonEndContracts(state: GameState, rng: Rng) {
       touchRoster();
       continue;
     }
-    const keep = p.youth || (importance(state, p) > 0.25 && age(state, p) < 34 && rng.chance(0.85)) || rng.chance(0.35);
+    // clubs over their wage budget (or in debt) let more players go
+    const stretched = club.balance < 0 || wageBill(state, club.id) > (club.wageBudget ?? Infinity);
+    const keep = p.youth || (importance(state, p) > (stretched ? 0.4 : 0.25) && age(state, p) < 34 && rng.chance(0.85)) || rng.chance(stretched ? 0.1 : 0.35);
     if (keep) {
       p.contract.expires = state.season + rng.int(1, 3);
-      p.contract.wage = Math.max(p.contract.wage, wageFor(p.ovr, club.tier));
+      // new deals are at the going rate for the club's division (lower after a relegation)
+      const going = wageFor(p.ovr, club.tier);
+      p.contract.wage = stretched ? going : Math.max(Math.min(p.contract.wage, going * 1.3), going);
     } else {
       p.clubId = null; p.contract = null; p.squadNumber = 0;
       touchRoster();

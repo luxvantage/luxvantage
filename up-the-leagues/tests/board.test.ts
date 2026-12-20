@@ -136,7 +136,24 @@ describe('promotion support', () => {
     const s = makeGame();
     const club = s.clubs[s.userClubId];
     club.tier = 3; // as if just promoted
+    club.balance = 20_000; // no money in the bank for extra room
     setBudget(s, club);
-    expect(club.wageBudget!).toBeLessThanOrEqual(Math.max(wageBill(s, club.id), (expectedSeasonIncome(s, club) * 0.8) / 52) + 100); // budgets round to £100
+    expect(club.wageBudget!).toBeLessThanOrEqual(Math.max(wageBill(s, club.id), (expectedSeasonIncome(s, club) * 0.65) / 52) + 100); // budgets round to £100
+  });
+
+  it('relegation clauses cut wages by a quarter', async () => {
+    const { seasonEndFinance } = await import('../src/game/finance');
+    const { newGame } = await import('../src/game/world');
+    const s = newGame({ seed: 1234, managerName: 'Test Manager', clubId: 30 });
+    const club = s.clubs[s.userClubId];
+    expect(club.tier).toBeLessThan(s.leagues.length - 1);
+    const tier = club.tier;
+    const p = Object.values(s.players).find((x) => x.clubId === club.id && x.contract && !x.loan)!;
+    const before = p.contract!.wage;
+    const tables = s.leagues.map((l) => l.clubIds.filter((id) => id !== club.id).map((clubId) => ({ clubId })));
+    tables[tier].push({ clubId: club.id }); // bottom of the table
+    seasonEndFinance(s, tables, new Set());
+    expect(p.contract!.wage).toBeLessThan(before);
+    expect(s.inbox.some((m) => m.subject === 'Relegation clauses triggered')).toBe(true);
   });
 });

@@ -5,7 +5,7 @@ import { staffWageBill } from './staff';
 // Every money movement goes through addMoney() so it lands in the club's ledgers
 // (current period, month and season) as well as the balance.
 
-import { TIER_NAMES, TIERS } from './config';
+import { RELEGATION, TIER_NAMES, TIERS } from './config';
 import { formatMoney, roundMoney } from './economy';
 import { dayToDate } from './fixtures';
 import { addMessage } from './inbox';
@@ -90,7 +90,7 @@ const emptyLedger = (): Ledger => ({ in: {}, out: {} });
 export const REF_PRICE = [30, 20, 14, 10, 8];
 const TIER_CROWD = [1.15, 1.1, 1.2, 1.0, 1.0];
 /** TV money per season */
-export const TV_MONEY = [8_000_000, 1_000_000, 300_000, 80_000, 25_000];
+export const TV_MONEY = [8_000_000, 1_000_000, 320_000, 150_000, 70_000];
 /** league prize pot, shared by finishing position */
 export const PRIZE_POT = [12_000_000, 1_200_000, 250_000, 60_000, 15_000];
 const SPONSOR_BASE = [4_000_000, 800_000, 250_000, 70_000, 25_000];
@@ -524,12 +524,28 @@ export function seasonEndFinance(state: GameState, tables: { clubId: number }[][
         f.promotionCover = { season: state.season + 1, left: bonus };
         if (row.clubId === state.userClubId) addMessage(state, { from: 'Chairman', category: 'finance', subject: `Promotion bonus: ${formatMoney(bonus)}`, body: `The league has paid us a ${formatMoney(bonus)} promotion bonus to help with the step up to the ${TIER_NAMES[newTier]}.\n\nThe board will also stand behind you next season: if the club is short of money at the end of any month, we will cover it (up to another ${formatMoney(bonus)}), so going up can't put us into administration. Wage budgets are set by what we can expect to earn in the new division.` });
       }
+      if (tier < tables.length - 1 && i >= rows.length - RELEGATION) relegationClause(state, row.clubId, tier + 1);
       if (b && ((b.condition === 'promotion' && promotedIds.has(row.clubId)) || (b.condition === 'topSix' && i < 6))) {
         addMoney(state, row.clubId, 'in', 'sponsor', b.amount);
         if (row.clubId === state.userClubId) addMessage(state, { from: 'Commercial Director', category: 'finance', subject: 'Sponsor bonus paid', body: `${f.sponsor!.name} have paid our ${formatMoney(b.amount)} bonus.` });
       }
     });
   });
+}
+
+/** Share of a player's wage kept after the relegation clause in every contract kicks in. */
+export const RELEGATION_WAGE_KEEP = 0.75;
+
+/** Relegation: every first-team contract has a clause cutting wages by a quarter. */
+function relegationClause(state: GameState, clubId: number, newTier: number) {
+  let before = 0, after = 0;
+  for (const p of Object.values(state.players)) {
+    if (p.clubId !== clubId || !p.contract || p.loan) continue;
+    before += p.contract.wage;
+    p.contract.wage = Math.max(30, Math.round((p.contract.wage * RELEGATION_WAGE_KEEP) / 10) * 10);
+    after += p.contract.wage;
+  }
+  if (clubId === state.userClubId && before > after) addMessage(state, { from: 'Chairman', category: 'finance', subject: 'Relegation clauses triggered', body: `Going down to the ${TIER_NAMES[newTier]} hurts, but every player's contract has a relegation clause: wages drop by a quarter, from ${formatMoney(before)} to ${formatMoney(after)} a week. Income will fall too, so keep an eye on the forecast in Club → Finances.` });
 }
 
 /** Prize money for the clubs that won a cup round. */
