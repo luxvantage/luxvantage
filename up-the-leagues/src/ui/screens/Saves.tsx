@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useEffect, useState } from 'react';
 import { listSlots, type SlotMeta } from '../../storage/saves';
 import { Card } from '../components';
@@ -9,7 +10,7 @@ export function SavesScreen() {
   const refresh = () => listSlots().then(setSlots);
   useEffect(() => { refresh(); }, []);
   const saveTo = async (slot: number) => {
-    if (slots[slot - 1] && slot !== store.slot && !confirm(`Overwrite slot ${slot} (${slots[slot - 1]!.clubName})?`)) return;
+    if (slots[slot - 1] && slot !== store.slot && !ask(`Overwrite slot ${slot} (${slots[slot - 1]!.clubName})?`)) return;
     await store.save(slot);
     setMsg(`Saved to slot ${slot}.`);
     refresh();

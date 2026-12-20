@@ -1,3 +1,4 @@
+import { ask } from './ask';
 import { useEffect, useMemo, useState } from 'react';
 import { TIER_NAMES, TIER_COUNT } from '../game/config';
 import { formatMoney } from '../game/economy';
@@ -49,7 +50,7 @@ export function StartScreen() {
                   <span className="muted">{m.dateLabel} · saved {new Date(m.savedAt).toLocaleString()}</span>
                 </div>
                 <button className="btn small" disabled={busy} onClick={() => load(m.slot)}>Load</button>
-                <button className="btn small ghost" onClick={async () => { if (confirm(`Delete save ${m.slot} (${m.clubName})?`)) { await deleteSlot(m.slot); refresh(); } }}>✕</button>
+                <button className="btn small ghost" onClick={async () => { if (ask(`Delete save ${m.slot} (${m.clubName})?`)) { await deleteSlot(m.slot); refresh(); } }}>✕</button>
               </>
             ) : <div className="slot-info muted">Empty slot</div>}
           </div>
@@ -73,7 +74,7 @@ function NewGame({ slots, onCancel }: { slots: (SlotMeta | null)[]; onCancel: ()
 
   const start = async () => {
     if (clubId === null) return;
-    if (slots[slot - 1] && !confirm(`Overwrite save slot ${slot}?`)) return;
+    if (slots[slot - 1] && !ask(`Overwrite save slot ${slot}?`)) return;
     const s = newGame({ seed, clubId, managerName: name.trim() || 'The Gaffer', world });
     store.set(s, slot);
     await store.save(slot);

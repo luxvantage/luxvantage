@@ -1,3 +1,4 @@
+import { ask } from '../ask';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { appearanceFromSeed, managerAppearance } from '../../game/appearance';
 import { careerSummary, hallOfFameEntry, type CareerSummary, type HallOfFameEntry } from '../../game/career';
@@ -143,7 +144,7 @@ export function HallOfFame({ onBack }: { onBack: () => void }) {
             </div>
             <div className="hof-rating"><b>{e.rating}</b></div>
           </div>
-          <button className="link tiny-text" onClick={async () => { if (confirm('Remove this career from the Hall of Fame?')) { await removeHallOfFame(e.id); refresh(); } }}>Remove</button>
+          <button className="link tiny-text" onClick={async () => { if (ask('Remove this career from the Hall of Fame?')) { await removeHallOfFame(e.id); refresh(); } }}>Remove</button>
         </Card>
       ))}
     </div>
