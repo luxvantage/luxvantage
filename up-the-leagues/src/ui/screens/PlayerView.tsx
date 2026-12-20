@@ -2,7 +2,11 @@ import { formatMoney } from '../../game/economy';
 import { ATTR_GROUPS, ATTR_LABELS, GK_GROUP, familiarity, ratingAt } from '../../game/ratings';
 import { POSITIONS } from '../../game/types';
 import { AttrBar, Bar, Card, ClubLink, Ovr, Pos, age } from '../components';
-import { useGame } from '../store';
+import { useState } from 'react';
+import { attrRange, ensureTransfers, knowledgeOf, potentialRange, releaseCost, releasePlayer, scoutPlayer, setListed, endLoan, askingPrice, windowStatus } from '../../game/transfers';
+import { useNav } from '../nav';
+import { store, useGame } from '../store';
+import { OvrGuess } from './Transfers';
 
 export function PlayerScreen({ id }: { id: number }) {
   const state = useGame();
@@ -12,6 +16,8 @@ export function PlayerScreen({ id }: { id: number }) {
   const s = p.stats;
   const avg = s.rated ? (s.ratingSum / s.rated).toFixed(2) : '–';
   const isUser = p.clubId === state.userClubId;
+  const known = knowledgeOf(state, p);
+  const pot = potentialRange(state, p);
   return (
     <div className="screen player">
       <div className="player-head">
@@ -24,17 +30,18 @@ export function PlayerScreen({ id }: { id: number }) {
           </div>
           <div className="ph-club">{p.clubId !== null ? <ClubLink state={state} id={p.clubId} size={18} /> : <span className="muted">Free agent</span>}{p.youth && <span className="tag">Youth</span>}</div>
         </div>
-        <Ovr value={p.ovr} />
+        <OvrGuess p={p} />
       </div>
+      <TransferActions id={p.id} />
 
       {p.injury && <div className="banner bad">✚ Injured: {p.injury.name} – about {Math.ceil(p.injury.days / 7)} week(s)</div>}
       {p.suspension > 0 && <div className="banner warn">Suspended for {p.suspension} match(es)</div>}
 
       <Card title="Profile">
         <div className="kv-grid">
-          <span>Value</span><strong>{formatMoney(p.value)}</strong>
-          <span>Personality</span><strong className="cap">{p.personality}</strong>
-          <span>Potential</span><strong>{isUser ? potentialStars(p.potential) : 'Unknown'}</strong>
+          <span>Value</span><strong>{known >= 60 ? '' : '~'}{formatMoney(p.value)}</strong>
+          <span>Personality</span><strong className="cap">{known >= 50 ? p.personality : 'Unknown'}</strong>
+          <span>Potential</span><strong>{isUser ? potentialStars(p.potential) : pot === 'unknown' ? 'Unknown: scout him' : pot ? `${pot[0]}–${pot[1]}` : p.potential}</strong>
           <span>Injury proneness</span><strong>{p.injuryProneness >= 65 ? 'High' : p.injuryProneness >= 35 ? 'Average' : 'Low'}</strong>
           <span>Fitness</span><span className="bar-cell"><Bar value={p.fitness} /> {Math.round(p.fitness)}%</span>
           <span>Sharpness</span><span className="bar-cell"><Bar value={p.sharpness} /> {Math.round(p.sharpness)}%</span>
@@ -57,7 +64,7 @@ export function PlayerScreen({ id }: { id: number }) {
 
       {groups.map((g) => (
         <Card key={g.name} title={g.name}>
-          {g.attrs.map((k) => <AttrBar key={k} label={ATTR_LABELS[k]} value={p.attrs[k]} />)}
+          {g.attrs.map((k) => <AttrBar key={k} label={ATTR_LABELS[k]} value={p.attrs[k]} range={attrRange(state, p, k) ?? undefined} />)}
         </Card>
       ))}
 
@@ -68,7 +75,7 @@ export function PlayerScreen({ id }: { id: number }) {
             return (
               <div key={pos} className={`pos-rating fam-${fam}`}>
                 <Pos pos={pos} dim={fam === 'unfamiliar'} />
-                <Ovr value={Math.max(1, ratingAt(p, pos))} small />
+                {known >= 60 ? <Ovr value={Math.max(1, ratingAt(p, pos))} small /> : <span className="muted tiny-text">?</span>}
               </div>
             );
           })}
@@ -121,3 +128,59 @@ export function potentialStars(pot: number) {
 }
 
 export { ATTR_LABELS };
+
+function TransferActions({ id }: { id: number }) {
+  const state = useGame();
+  const nav = useNav();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  const p = state.players[id];
+  const t = ensureTransfers(state);
+  const mine = p.clubId === state.userClubId;
+  const commit = (m: string | null) => { setMsg(m); store.bump(); void store.save(); };
+  if (p.youth && !mine) return null;
+  if (mine && p.loan) {
+    return (
+      <Card title="On loan with us">
+        <p className="small-text">From {state.clubs[p.loan.parentClubId].name} until the end of the season. We pay {Math.round(p.loan.wageShare * 100)}% of his wages.</p>
+        <button className="btn small" onClick={() => { endLoan(state, p.id); commit('He has gone back to his parent club.'); nav.pop(); }}>Send him back early</button>
+      </Card>
+    );
+  }
+  if (mine) {
+    const expiring = p.contract && p.contract.expires <= state.season;
+    return (
+      <Card title="Contract & transfer status" className={expiring ? 'warn-card' : ''}>
+        {expiring && <p className="small-text">⚠ His contract runs out this summer: he'll leave for nothing unless we offer a new deal.</p>}
+        <div className="row-gap wrap">
+          <button className="btn small primary" onClick={() => nav.push({ type: 'deal', playerId: p.id })}>Offer new contract</button>
+          {p.listed !== 'transfer' && <button className="btn small" onClick={() => { setListed(state, p.id, 'transfer'); commit('Transfer listed: clubs will start making offers.'); }}>Transfer list</button>}
+          {p.listed !== 'loan' && <button className="btn small" onClick={() => { setListed(state, p.id, 'loan'); commit('Available for loan.'); }}>Offer for loan</button>}
+          {p.listed && <button className="btn small" onClick={() => { setListed(state, p.id, undefined); commit('Taken off the list.'); }}>Unlist</button>}
+          {!confirmRelease ? <button className="btn small ghost" onClick={() => setConfirmRelease(true)}>Release…</button>
+            : <button className="btn small neg-btn" onClick={() => { const e = releasePlayer(state, p.id); setConfirmRelease(false); commit(e); if (!e) nav.pop(); }}>Release for {formatMoney(releaseCost(state, p))}?</button>}
+        </div>
+        {p.listed && <p className="muted tiny-text">{p.listed === 'transfer' ? 'Transfer listed' : 'Available for loan'}: offers appear in Transfers → Offers.</p>}
+        {msg && <p className="small-text">{msg}</p>}
+      </Card>
+    );
+  }
+  const k = knowledgeOf(state, p);
+  const short = t.shortlist.includes(p.id);
+  const scouting = t.scouts.some((s) => s.playerId === p.id);
+  const w = windowStatus(state);
+  return (
+    <Card title="Transfer">
+      <div className="row-between small-text"><span>Scouting knowledge</span><span className="mini-bar wide"><i className={k >= 75 ? 'good' : k >= 45 ? 'ok' : 'warn'} style={{ width: `${k}%` }} /></span></div>
+      {p.clubId !== null && k >= 60 && <div className="row-between small-text"><span>Asking price (estimate)</span><b>{formatMoney(askingPrice(state, p))}</b></div>}
+      {p.contract && <div className="row-between small-text"><span>Contract</span><span>until June {p.contract.expires + 1}{p.contract.releaseClause ? ` · clause ${formatMoney(p.contract.releaseClause)}` : ''}</span></div>}
+      <div className="row-gap wrap">
+        <button className="btn small primary" onClick={() => nav.push({ type: 'deal', playerId: p.id })}>{p.clubId === null ? 'Offer contract' : 'Make an offer'}</button>
+        <button className="btn small" onClick={() => { if (short) t.shortlist = t.shortlist.filter((x) => x !== p.id); else t.shortlist.push(p.id); commit(null); }}>{short ? '★ Shortlisted' : '☆ Shortlist'}</button>
+        {k < 90 && <button className="btn small" disabled={scouting} onClick={() => commit(scoutPlayer(state, p.id) ?? 'A scout will watch him for a week.')}>{scouting ? 'Being scouted' : 'Scout him'}</button>}
+      </div>
+      {p.clubId !== null && !w.open && <p className="muted tiny-text">Window closed: {w.name.toLowerCase()} opens in {w.opensIn} days.</p>}
+      {msg && <p className="small-text">{msg}</p>}
+    </Card>
+  );
+}

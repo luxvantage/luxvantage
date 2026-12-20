@@ -84,6 +84,10 @@ export interface Player {
   value: number;
   /** recent match ratings (most recent last) for form */
   form: number[];
+  /** on loan from another club until the end of the season */
+  loan?: { parentClubId: number; wageShare: number };
+  /** put up for sale / loan by his club */
+  listed?: 'transfer' | 'loan';
 }
 
 export interface CrestSpec {
@@ -139,6 +143,10 @@ export interface Club {
   customBadge?: string;
   /** the user's buildable ground (stadium builder); capacity mirrors into stadium.capacity */
   ground?: import('./stadium').Stadium;
+  /** money the board lets the manager spend on fees this season */
+  transferBudget?: number;
+  /** weekly wage bill the board allows */
+  wageBudget?: number;
 }
 
 export interface Manager {
@@ -360,4 +368,61 @@ export interface GameState {
   lastMatchdaySummary: { day: number; fixtureIds: number[] } | null;
   /** the human manager's selection and tactics (created on first use) */
   userTactics?: UserTactics;
+  /** transfers, scouting and contract talks (created on first use) */
+  transfers?: TransferState;
+}
+
+export type BidStatus = 'pending' | 'accepted' | 'rejected' | 'countered' | 'completed' | 'withdrawn' | 'expired' | 'collapsed';
+
+/** An offer for a player between two clubs (one of them is usually the user's). */
+export interface Bid {
+  id: number;
+  playerId: number;
+  buyerId: number;
+  sellerId: number;
+  kind: 'transfer' | 'loan';
+  fee: number;
+  /** loans: share of the wage the borrowing club pays (0-1) */
+  wageShare: number;
+  status: BidStatus;
+  /** the other club's counter-offer */
+  counter?: number;
+  /** absolute day key (season * 400 + day) */
+  made: number;
+  expires: number;
+  note?: string;
+}
+
+export interface ScoutAssignment {
+  id: number;
+  kind: 'player' | 'search';
+  playerId?: number;
+  filter?: { pos?: Position; maxAge?: number; maxValue?: number; tier?: number };
+  daysLeft: number;
+  total: number;
+}
+
+export interface TransferLogEntry {
+  season: number;
+  day: number;
+  playerId: number;
+  name: string;
+  from: number | null;
+  to: number | null;
+  fee: number;
+  loan?: boolean;
+  /** player went back to his parent club */
+  loanReturn?: boolean;
+}
+
+export interface TransferState {
+  bids: Bid[];
+  nextId: number;
+  /** how well our scouts know each player, 0-100 */
+  knowledge: Record<number, number>;
+  scouts: ScoutAssignment[];
+  shortlist: number[];
+  log: TransferLogEntry[];
+  /** negotiation patience per player id (club talks and contract talks) */
+  talks: Record<number, { club: number; player: number; blockedUntil?: number }>;
 }

@@ -1,4 +1,5 @@
 import { grassrootsStadium } from './stadium';
+import { newSeasonBudgets } from './transfers';
 import { CLUBS_PER_TIER, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { FORMATION_IDS } from './formations';
 import { clubSuffix, nickname, personName, stadiumName, townName } from './names';
@@ -164,6 +165,14 @@ export function createWorld(opts: NewWorldOptions): GameState {
   }
   // pool of unemployed managers
   for (let i = 0; i < 30; i++) createManager(state, rng, rng.int(10, 70), null);
+  // pool of out-of-contract players, mostly lower-league level
+  const positions = Object.keys(SQUAD_TEMPLATE) as Position[];
+  for (let i = 0; i < 140; i++) {
+    const tier = rng.weighted([1, 2, 3, 4], [1, 2, 4, 6]);
+    const age = clamp(Math.round(rng.normal(27, 5)), 18, 35);
+    const ovr = squadTarget(rng, tier, 0, rng.int(1, 4));
+    generatePlayer(state, rng, { position: rng.pick(positions), ovr, age, clubId: null, tier, season: state.season });
+  }
   return state;
 }
 
@@ -215,6 +224,7 @@ export function newGame(opts: { seed: number; clubId?: number; managerName: stri
     club.stadium.capacity = 300;
   }
   startSeason(state);
+  newSeasonBudgets(state);
   addMessage(state, {
     from: 'Chairman',
     category: 'board',

@@ -1,6 +1,7 @@
+import { contractReminders, newSeasonBudgets, seasonEndContracts, transferDaily } from './transfers';
 import { MATCHDAYS, MAX_SQUAD, MIN_SQUAD, PROMOTION_AUTO, RELEGATION, SQUAD_TEMPLATE, TIER_COUNT, TIER_NAMES, TIERS } from './config';
 import { monthlyDevelopment } from './development';
-import { playerValue, refreshValues, wageFor } from './economy';
+import { playerValue, refreshValues } from './economy';
 import { dateToDay, dayToDate, doubleRoundRobin, seasonLength } from './fixtures';
 import { addMessage } from './inbox';
 import { applyMatchResult } from './matchEffects';
@@ -162,6 +163,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
   }
   if (playedSomething) state.lastMatchdaySummary = { day: state.day, fixtureIds: state.fixtures.filter((f) => f.day === state.day).map((f) => f.id) };
   dailyUpdate(state, rng);
+  transferDaily(state, rng);
   state.day++;
   const date = dayToDate(state.season, state.day);
   if (date.getUTCDate() === 1) monthlyUpdate(state, rng);
@@ -169,6 +171,7 @@ export function processDay(state: GameState, opts: DayOptions = {}) {
     state.season++;
     state.day = 0;
     startSeason(state);
+    newSeasonBudgets(state);
     addMessage(state, { from: 'Fixtures Office', category: 'news', subject: 'New season fixtures released', body: `The fixtures for the new season are out. Our first league match is on matchday 1 in early August.` });
   }
 }
@@ -212,6 +215,7 @@ function dailyUpdate(state: GameState, _rng: Rng) {
 function monthlyUpdate(state: GameState, rng: Rng) {
   monthlyDevelopment(state, rng, leagueMatchesPlayed(state));
   refreshValues(state);
+  contractReminders(state);
 }
 
 // ---------------------------------------------------------------- cup
@@ -360,8 +364,8 @@ export function endSeason(state: GameState, rng: Rng) {
   for (const league of state.leagues) league.clubIds = state.clubs.filter((c) => c.tier === league.tier).map((c) => c.id);
 
   state.history.push(summary);
+  seasonEndContracts(state, rng);
   retirements(state, rng);
-  handleContracts(state, rng);
   topUpSquads(state, rng);
   refreshValues(state);
   state.offseason = true;
@@ -395,19 +399,6 @@ function retirements(state: GameState, rng: Rng) {
         addMessage(state, { from: 'Club Secretary', category: 'news', subject: `${p.first} ${p.last} retires`, body: `${p.first} ${p.last} has announced his retirement from professional football at the age of ${age}.` });
       }
       delete state.players[id];
-    }
-  }
-}
-
-/** Stage 1: expiring contracts are simply renewed (proper negotiation arrives with transfers). */
-function handleContracts(state: GameState, rng: Rng) {
-  for (const id in state.players) {
-    const p = state.players[id];
-    if (p.clubId === null || !p.contract) continue;
-    if (p.contract.expires <= state.season) {
-      const tier = state.clubs[p.clubId].tier;
-      p.contract.expires = state.season + rng.int(1, 3);
-      p.contract.wage = Math.max(p.contract.wage, wageFor(p.ovr, tier));
     }
   }
 }

@@ -23,6 +23,8 @@ import { SavesScreen } from './screens/Saves';
 import { PlayersScreen } from './screens/Players';
 import { MatchViewerScreen } from './match/MatchViewer';
 import { PreMatchScreen } from './match/PreMatch';
+import { DealScreen } from './screens/Deal';
+import { SigningHost } from './fx/SigningHost';
 
 export function App() {
   useStoreVersion();
@@ -61,6 +63,7 @@ function renderScreen(s: Screen) {
     case 'prematch': return <PreMatchScreen />;
     case 'match': return <MatchViewerScreen />;
     case 'tactics': return <TacticsScreen />;
+    case 'deal': return <DealScreen playerId={s.playerId} />;
   }
 }
 
@@ -107,6 +110,7 @@ function Shell() {
           </button>
         ))}
       </nav>
+      <SigningHost />
     </div>
   );
 }

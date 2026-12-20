@@ -100,6 +100,14 @@ out(`=== Up the Leagues balance report ===`);
 out(`seed ${seed}, ${seasons} seasons, ${((Date.now() - t0) / 1000).toFixed(1)}s (${((Date.now() - t0) / seasons / 1000).toFixed(2)}s per season)`);
 out();
 out(`Matches: goals/game ${(goals / matches).toFixed(2)}, home wins ${((homeWins / matches) * 100).toFixed(1)}%, draws ${((draws / matches) * 100).toFixed(1)}%, away wins ${(((matches - homeWins - draws) / matches) * 100).toFixed(1)}%`);
+{
+  const log = state.transfers?.log ?? [];
+  const perm = log.filter((e) => !e.loan && e.from !== null && e.to !== null);
+  const free = log.filter((e) => e.from === null);
+  const released = log.filter((e) => e.to === null);
+  const fees = perm.reduce((a, e) => a + e.fee, 0);
+  out(`Transfers (last ${Math.min(seasons, 600)} logged): ${perm.length} paid moves (${formatMoney(fees)} total, biggest ${formatMoney(Math.max(0, ...perm.map((e) => e.fee)))}), ${free.length} free signings, ${released.length} released/free leavers`);
+}
 out();
 out('Points per tier                      champion (min/avg/max)   17th place avg');
 for (let t = 0; t < TIER_COUNT; t++) {

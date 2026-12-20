@@ -118,7 +118,7 @@ export function generatePlayer(state: GameState, rng: Rng, o: PlayerGenOptions):
     yellowAccum: 0,
     contract: o.clubId === null ? null : {
       wage: o.youth ? Math.max(30, Math.round(wage * 0.3)) : wage,
-      expires: o.season + (o.youth ? rng.int(1, 3) : rng.int(0, 4)),
+      expires: o.season + (o.youth ? rng.int(1, 3) : rng.int(0, o.age >= 33 ? 1 : o.age >= 30 ? 2 : 4)),
       releaseClause: rng.chance(0.15) ? null : null,
       appBonus: Math.round(wage * 0.1),
       goalBonus: o.position === 'ST' || o.position === 'AM' || o.position === 'W' ? Math.round(wage * 0.2) : 0,

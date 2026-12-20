@@ -18,7 +18,8 @@ export type Screen =
   | { type: 'message'; id: number }
   | { type: 'prematch' }
   | { type: 'match' }
-  | { type: 'tactics' };
+  | { type: 'tactics' }
+  | { type: 'deal'; playerId: number };
 
 interface NavValue {
   tab: Tab;
