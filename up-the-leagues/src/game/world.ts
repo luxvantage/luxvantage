@@ -6,6 +6,7 @@ import { FORMATION_IDS } from './formations';
 import { clubSuffix, nickname, personName, stadiumName, townName } from './names';
 import { generatePlayer, squadTarget } from './playerGen';
 import { Rng, clamp } from './rng';
+import { ROLE_OF, SHIRT_NUMBERS, type RoleGroup } from './types';
 import type { Club, ClubColors, CrestSpec, FormationId, GameState, Manager, Position } from './types';
 import { startSeason } from './season';
 import { addMessage } from './inbox';
@@ -183,13 +184,31 @@ export function createWorld(opts: NewWorldOptions): GameState {
   return state;
 }
 
+/**
+ * The positions a fresh squad is built from, each with its depth rank inside its role
+ * (0 = first choice). Left and right alternate so both flanks get a starter.
+ */
+function squadSlots(rng: Rng): { pos: Position; r: number }[] {
+  const byRole = new Map<RoleGroup, Position[]>();
+  for (const pos of Object.keys(SQUAD_TEMPLATE) as Position[]) (byRole.get(ROLE_OF[pos]) ?? byRole.set(ROLE_OF[pos], []).get(ROLE_OF[pos])!).push(pos);
+  const out: { pos: Position; r: number }[] = [];
+  for (const [role, list] of byRole) {
+    // wide players: some clubs have wingers as first choice, others wide midfielders
+    const order = role === 'W' && rng.chance(0.5) ? ['LW', 'RW', 'LM', 'RM'] as Position[] : list;
+    const left = new Map(order.map((p) => [p, SQUAD_TEMPLATE[p]]));
+    let r = 0;
+    while ([...left.values()].some((n) => n > 0)) {
+      for (const pos of order) if (left.get(pos)! > 0) { out.push({ pos, r: r++ }); left.set(pos, left.get(pos)! - 1); }
+    }
+  }
+  return out;
+}
+
 export function generateSquad(state: GameState, rng: Rng, club: Club, quality: number) {
   const numbersUsed = new Set<number>();
-  const defaultNumbers: Record<Position, number[]> = {
-    GK: [1, 13, 31], CB: [5, 6, 15, 4], FB: [2, 3, 12, 22], DM: [4, 16, 18], CM: [8, 14, 20], AM: [10, 19], W: [7, 11, 17], ST: [9, 21, 23],
-  };
-  for (const [pos, count] of Object.entries(SQUAD_TEMPLATE) as [Position, number][]) {
-    for (let r = 0; r < count; r++) {
+  const defaultNumbers = SHIRT_NUMBERS;
+  for (const { pos, r } of squadSlots(rng)) {
+    {
       const age = r >= 2 && rng.chance(0.45) ? rng.int(17, 21) : clamp(Math.round(rng.normal(26, 4)), 18, 35);
       let target = squadTarget(rng, club.tier, quality, r);
       if (age <= 20) target -= (21 - age) * 1.5;

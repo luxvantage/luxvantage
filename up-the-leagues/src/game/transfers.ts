@@ -1,3 +1,4 @@
+import { ratingAt } from './ratings';
 import { playersOf, touchRoster } from './roster';
 // Transfers: windows, budgets, scouting knowledge, bids between clubs, contract
 // talks with players, loans, listings, AI-to-AI business and contract renewals.
@@ -12,6 +13,7 @@ import { dateToDay } from './fixtures';
 import { addMoney, expectedSeasonIncome } from './finance';
 import { addMessage } from './inbox';
 import { Rng, clamp } from './rng';
+import { ROLE_OF, SHIRT_NUMBERS, type RoleGroup } from './types';
 import type { AttrKey, Bid, Club, Contract, GameState, Player, Position, ScoutAssignment, TransferState } from './types';
 
 export const MAX_ACTIVE_SCOUTS = 3;
@@ -250,9 +252,11 @@ export function importance(state: GameState, p: Player): number {
   if (p.clubId === null) return 0;
   const squad = squadOf(state, p.clubId).sort((a, b) => b.ovr - a.ovr);
   const rank = squad.indexOf(p);
-  const samePos = squad.filter((x) => x.position === p.position);
+  // compare with everyone in the same role (left and right backs together, all wide players together...)
+  const role = ROLE_OF[p.position];
+  const samePos = squad.filter((x) => ROLE_OF[x.position] === role);
   const posRank = samePos.indexOf(p);
-  const need = SQUAD_TEMPLATE[p.position] ?? 2;
+  const need = Object.entries(SQUAD_TEMPLATE).reduce((a, [pos, n]) => a + (ROLE_OF[pos as Position] === role ? n : 0), 0) || 2;
   let imp = rank < 0 ? 0 : clamp(1 - rank / 18, 0, 1);
   if (posRank === 0) imp = Math.max(imp, 0.8);
   else if (posRank >= need) imp *= 0.6;
@@ -469,7 +473,7 @@ function countered(state: GameState, pid: number, d: Demands, text: string): Con
 
 function freeNumber(state: GameState, clubId: number, pos: Position): number {
   const used = new Set(squadOf(state, clubId).map((p) => p.squadNumber));
-  const prefs: Record<Position, number[]> = { GK: [1, 13, 31], CB: [5, 6, 4, 15], FB: [2, 3, 12, 22], DM: [4, 6, 16], CM: [8, 14, 20], AM: [10, 19], W: [7, 11, 17], ST: [9, 21, 23] };
+  const prefs = SHIRT_NUMBERS;
   for (const n of prefs[pos]) if (!used.has(n)) return n;
   let n = 24; while (used.has(n)) n++;
   return n;
@@ -484,7 +488,7 @@ function makeContract(p: Player, wage: number, expires: number, releaseClause: n
   return {
     wage, expires, releaseClause,
     appBonus: roundMoney(wage * 0.1),
-    goalBonus: p.position === 'ST' || p.position === 'AM' || p.position === 'W' ? roundMoney(wage * 0.2) : 0,
+    goalBonus: ['ST', 'AM', 'W'].includes(ROLE_OF[p.position]) ? roundMoney(wage * 0.2) : 0,
   };
 }
 
@@ -640,17 +644,18 @@ function weakestNeed(club: Club, squad: Player[]): { pos: Position; level: numbe
   return worst && worst.gap > -4 ? worst : null;
 }
 
-interface Pools { byPos: Map<Position, Player[]>; free: Player[] }
+interface Pools { byPos: Map<RoleGroup, Player[]>; free: Player[] }
 
 function buildPools(state: GameState): Pools {
-  const byPos = new Map<Position, Player[]>();
+  const byPos = new Map<RoleGroup, Player[]>();
   const free: Player[] = [];
   for (const id in state.players) {
     const p = state.players[id];
     if (p.youth || p.loan) continue;
     if (p.clubId === null) { free.push(p); continue; }
     if (p.clubId === state.userClubId) continue; // AI clubs approach the user separately
-    (byPos.get(p.position) ?? byPos.set(p.position, []).get(p.position)!).push(p);
+    const g = ROLE_OF[p.position];
+    (byPos.get(g) ?? byPos.set(g, []).get(g)!).push(p);
   }
   return { byPos, free };
 }
@@ -664,7 +669,7 @@ function aiBuy(state: GameState, rng: Rng, club: Club, pools: Pools): boolean {
   const wageRoom = (club.wageBudget ?? 0) - wageBill(state, club.id);
   const minOvr = need.level + 2;
   // free agents first
-  const freeCands = pools.free.filter((p) => p.position === need.pos && p.ovr >= minOvr && age(state, p) <= 33);
+  const freeCands = pools.free.filter((p) => (p.position === need.pos || p.secondary.includes(need.pos)) && ratingAt(p, need.pos) >= minOvr && age(state, p) <= 33);
   for (const p of rng.shuffle([...freeCands]).slice(0, 6)) {
     const d = playerDemands(state, p, club.id, 'free');
     if (d.interested && d.wage <= wageRoom) {
@@ -673,10 +678,11 @@ function aiBuy(state: GameState, rng: Rng, club: Club, pools: Pools): boolean {
       return true;
     }
   }
-  const cands = (pools.byPos.get(need.pos) ?? []).filter((p) => {
+  const cands = (pools.byPos.get(ROLE_OF[need.pos]) ?? []).filter((p) => {
     if (p.clubId === club.id || p.clubId === null) return false;
+    if (p.position !== need.pos && !p.secondary.includes(need.pos)) return false;
     const st = state.clubs[p.clubId].tier;
-    return p.ovr >= minOvr && st >= club.tier && st <= club.tier + 1 && p.value <= budget * 1.2 && age(state, p) <= 32;
+    return ratingAt(p, need.pos) >= minOvr && st >= club.tier && st <= club.tier + 1 && p.value <= budget * 1.2 && age(state, p) <= 32;
   });
   for (const p of rng.shuffle(cands).slice(0, 8)) {
     const price = askingPrice(state, p);
@@ -686,7 +692,7 @@ function aiBuy(state: GameState, rng: Rng, club: Club, pools: Pools): boolean {
     const seller = state.clubs[p.clubId!];
     if (squadOf(state, seller.id).length <= MIN_SQUAD - 2) continue;
     movePlayer(state, p, club.id, { fee: price, kind: 'transfer', wage: d.wage, years: rng.int(d.minYears, Math.min(4, d.maxYears)) });
-    const list = pools.byPos.get(p.position)!;
+    const list = pools.byPos.get(ROLE_OF[p.position])!;
     list.splice(list.indexOf(p), 1);
     if (seller.id === state.userClubId) continue;
     return true;
@@ -757,7 +763,7 @@ export function transferDaily(state: GameState, rng: Rng) {
   if (w.name === 'January window' && w.daysLeft === 30) addMessage(state, { from: 'Club Secretary', category: 'transfer', subject: 'The January transfer window is open', body: 'The window runs until 31 January.' });
 
   const pools = buildPools(state);
-  const rate = (w.name === 'Summer window' ? 0.08 : 0.04) * (w.deadlineDay ? 2 : 1);
+  const rate = (w.name === 'Summer window' ? 0.045 : 0.022) * (w.deadlineDay ? 2 : 1);
   for (const club of state.clubs) {
     if (club.id === state.userClubId) continue;
     if (squadOf(state, club.id).length > MAX_SQUAD - 1) aiTrim(state, club);

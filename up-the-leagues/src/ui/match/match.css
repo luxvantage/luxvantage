@@ -79,7 +79,7 @@
 .mv-clock { color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
 .mv-sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
 .mv-sheet { width: 100%; max-width: 720px; max-height: 82vh; overflow-y: auto; background: var(--pitch-2); border-top-left-radius: 18px; border-top-right-radius: 18px; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-.mv-sheet h4 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--chalk-dim); margin: 6px 0 4px; }
+.mv-sheet h4 { font-size: 16px; color: var(--chalk); margin: 6px 0 4px; }
 .mv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mv-pl { width: 100%; display: grid; grid-template-columns: 22px 28px 1fr auto; gap: 4px; align-items: center; padding: 6px 5px; margin-bottom: 3px; border-radius: 9px; border: 1px solid transparent; background: rgba(0,0,0,0.18); text-align: left; font-size: 12px; }
 .mv-pl.sel { border-color: var(--accent); background: rgba(198,244,50,0.15); }

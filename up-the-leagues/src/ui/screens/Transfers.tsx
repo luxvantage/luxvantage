@@ -115,6 +115,8 @@ function SearchTab() {
         <button className={pos === 'all' ? 'on' : ''} onClick={() => setPos('all')}>All</button>
         {POSITIONS.map((p) => <button key={p} className={pos === p ? 'on' : ''} onClick={() => setPos(p)}>{p}</button>)}
       </div>
+      <details className="more-filters">
+        <summary>More filters<span className="muted"> · {[tier === 'all' ? 'all divisions' : TIER_NAMES[tier], maxValue === null ? 'any value' : `up to ${formatMoney(maxValue)}`, `age ${maxAge} or under`].join(', ')}</span></summary>
       <div className="seg scroll">
         <button className={tier === 'all' ? 'on' : ''} onClick={() => setTier('all')}>All divisions</button>
         {TIER_NAMES.map((n, i) => <button key={i} className={tier === i ? 'on' : ''} onClick={() => setTier(i)}>{n}{i === club.tier ? ' ●' : ''}</button>)}
@@ -125,6 +127,7 @@ function SearchTab() {
         {budgetSteps.map((v) => <button key={v} className={`chip ${maxValue === v ? 'on' : ''}`} onClick={() => setMaxValue(v)}>{formatMoney(v)}</button>)}
       </div>
       <label className="field inline"><span>Max age {maxAge}</span><input type="range" min={16} max={40} value={maxAge} onChange={(e) => setMaxAge(Number(e.target.value))} /></label>
+      </details>
       <PlayerList players={results} empty="Nobody matches those filters." />
       <p className="muted center tiny-text">Ratings you haven't scouted are shown as a range. Scout a player for a clearer picture.</p>
     </>

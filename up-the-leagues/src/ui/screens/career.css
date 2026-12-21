@@ -30,7 +30,7 @@
 .press-text { font-size: 17px; line-height: 1.4; margin: 12px 0; }
 .press-answers { display: flex; flex-direction: column; gap: 8px; }
 .press-a { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; }
-.press-a .tone { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--chalk-dim); }
+.press-a .tone { font-size: 12px; font-weight: 700; color: var(--chalk-dim); }
 .press-a.tone-bold .tone { color: var(--orange); }
 .press-a.tone-calm .tone { color: var(--accent); }
 .press-card { border-color: rgba(198,244,50,0.4); }

@@ -1,8 +1,23 @@
 // Core data model for Up the Leagues. Everything here is plain serialisable data
 // so the whole GameState can be stored in IndexedDB and processed headless.
 
-export const POSITIONS = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'] as const;
+export const POSITIONS = ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'LM', 'RM', 'CAM', 'LW', 'RW', 'CF', 'ST'] as const;
 export type Position = (typeof POSITIONS)[number];
+
+/** Broad role a position belongs to. The match engine and squad logic think in roles; players and slots use positions. */
+export type RoleGroup = 'GK' | 'CB' | 'FB' | 'DM' | 'CM' | 'AM' | 'W' | 'ST';
+export const ROLE_OF: Record<Position, RoleGroup> = {
+  GK: 'GK', LB: 'FB', CB: 'CB', RB: 'FB', CDM: 'DM', CM: 'CM', LM: 'W', RM: 'W', CAM: 'AM', LW: 'W', RW: 'W', CF: 'ST', ST: 'ST',
+};
+/** Preferred shirt numbers by position. */
+export const SHIRT_NUMBERS: Record<Position, number[]> = {
+  GK: [1, 13, 31], LB: [3, 12, 22], CB: [5, 6, 4, 15], RB: [2, 22, 24], CDM: [4, 16, 18], CM: [8, 14, 20], LM: [11, 17, 27],
+  RM: [7, 16, 27], CAM: [10, 19, 28], LW: [11, 17, 29], RW: [7, 17, 26], CF: [10, 18, 21], ST: [9, 21, 23],
+};
+export const POSITION_NAMES: Record<Position, string> = {
+  GK: 'Goalkeeper', LB: 'Left back', CB: 'Centre back', RB: 'Right back', CDM: 'Defensive midfielder', CM: 'Central midfielder',
+  LM: 'Left midfielder', RM: 'Right midfielder', CAM: 'Attacking midfielder', LW: 'Left winger', RW: 'Right winger', CF: 'Centre forward', ST: 'Striker',
+};
 
 export const OUTFIELD_ATTRS = [
   'finishing', 'longShots', 'passing', 'crossing', 'dribbling', 'firstTouch',
@@ -229,7 +244,7 @@ export interface PlayerMatchStats {
   fouls: number;
 }
 
-export type FormationId = '4-4-2' | '4-3-3' | '4-2-3-1' | '3-5-2' | '3-4-3' | '5-3-2' | '4-1-4-1' | '4-5-1';
+export type FormationId = '4-4-2' | '4-3-3' | '4-2-3-1' | '3-5-2' | '3-4-3' | '5-3-2' | '4-1-4-1' | '4-5-1' | '4-4-1-1';
 
 export interface League {
   tier: number;

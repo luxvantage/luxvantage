@@ -13,7 +13,7 @@ import { askingPrice, ensureTransfers, makeBid, offerContract, playerDemands, re
 import { promoteYouth, releaseYouth, youthOf } from '../src/game/youth';
 import type { GameState, Player, Position } from '../src/game/types';
 
-const NEED: Record<Position, number> = { GK: 2, CB: 4, FB: 4, DM: 2, CM: 3, AM: 2, W: 3, ST: 3 };
+const NEED: Record<Position, number> = { GK: 2, LB: 2, CB: 4, RB: 2, CDM: 2, CM: 3, LM: 1, RM: 1, CAM: 1, LW: 1, RW: 1, CF: 1, ST: 2 };
 const age = (s: GameState, p: Player) => s.season - p.born;
 
 export interface BotStats { signings: number; spent: number; sales: number; earned: number; staffHired: number; builds: number; promotedYouth: number; sackings: number; loans: number }

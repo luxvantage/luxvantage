@@ -12,6 +12,7 @@ import { familiarity, ratingAt } from '../ratings';
 import { Rng, clamp } from '../rng';
 import type { Lineup } from '../squad';
 import { MAX_SUBS, fitToFormation, instructionLevels } from '../tactics';
+import { ROLE_OF, type RoleGroup } from '../types';
 import type {
   AttrKey, CardEvent, FormationId, GameState, GoalEvent, MatchResult, Player, PlayerMatchStats, Position, SetPieces,
   TeamInstructions, TeamMatchStats,
@@ -122,8 +123,8 @@ const emptyPStats = (): PlayerMatchStats => ({ passes: 0, passesCompleted: 0, sh
 const emptyTStats = (): TeamMatchStats => ({ possession: 50, shots: 0, onTarget: 0, xg: 0, passes: 0, passesCompleted: 0, tackles: 0, fouls: 0, corners: 0, offsides: 0, saves: 0 });
 
 const FAMILIARITY = { natural: 1, comfortable: 0.96, unfamiliar: 0.86 } as const;
-const SHOOT_POS: Record<Position, number> = { GK: 0, CB: 0.25, FB: 0.35, DM: 0.5, CM: 0.8, AM: 1.1, W: 1.0, ST: 1.35 };
-const DRIBBLE_POS: Record<Position, number> = { GK: 0, CB: 0.25, FB: 0.7, DM: 0.5, CM: 0.75, AM: 1.2, W: 1.45, ST: 1.1 };
+const SHOOT_POS: Record<RoleGroup, number> = { GK: 0, CB: 0.25, FB: 0.35, DM: 0.5, CM: 0.8, AM: 1.1, W: 1.0, ST: 1.35 };
+const DRIBBLE_POS: Record<RoleGroup, number> = { GK: 0, CB: 0.25, FB: 0.7, DM: 0.5, CM: 0.75, AM: 1.2, W: 1.45, ST: 1.1 };
 
 export interface EngineOptions {
   home: TeamSetup;
@@ -361,10 +362,10 @@ export class MatchEngine {
     const players = T.onPitch.map((o) => o.p);
     let slots = FORMATIONS[formation].map((s, i) => ({ s, i }));
     // short of players (red cards): drop attacking slots first
-    const dropOrder: Position[] = ['ST', 'AM', 'W', 'CM', 'DM', 'FB', 'CB'];
+    const dropOrder: RoleGroup[] = ['ST', 'AM', 'W', 'CM', 'DM', 'FB', 'CB'];
     while (slots.length > players.length) {
-      const k = dropOrder.find((pos) => slots.some((x) => x.s.pos === pos));
-      const j = slots.map((x) => x.s.pos).lastIndexOf(k!);
+      const k = dropOrder.find((g) => slots.some((x) => ROLE_OF[x.s.pos] === g));
+      const j = slots.map((x) => ROLE_OF[x.s.pos]).lastIndexOf(k!);
       slots.splice(j, 1);
     }
     const ids = assignment && assignment.length === FORMATIONS[formation].length ? assignment : fitToFormation(players, formation);
@@ -489,7 +490,7 @@ export class MatchEngine {
       this.ball = { x: PITCH_L / 2, y: PITCH_W / 2 };
       this.poss = r.team;
       const T = this.teams[r.team];
-      const taker = T.onPitch.find((o) => o.slot.pos === 'ST') ?? T.onPitch.find((o) => o.slot.pos === 'AM' || o.slot.pos === 'CM') ?? T.onPitch[0];
+      const taker = T.onPitch.find((o) => ROLE_OF[o.slot.pos] === 'ST') ?? T.onPitch.find((o) => o.slot.pos === 'CAM' || o.slot.pos === 'CM') ?? T.onPitch[0];
       this.setCarrier(r.team, taker);
       if (r.announce) { this.event('kickoff', line(this.rng, r.announce)); this.chain.highlight = true; }
       this.push({ kind: 'stop', team: r.team, dur: 2, from: this.ball, to: this.ball });
@@ -601,13 +602,13 @@ export class MatchEngine {
     if (dG < 33 && angleOk) {
       const near = dG < 12 ? 4.2 : dG < 18 ? 1.5 : dG < 25 ? 0.38 : 0.12;
       const longSkill = dG > 18 ? (this.attr(car, 'longShots') / this.base) ** 2 : 1;
-      shootW = 1.3 * near * SHOOT_POS[pos0] * longSkill * (1 + 0.1 * m + 0.16 * D.lv.m) * (dG > 18 ? 1 - D.lv.line * 0.25 : 1);
+      shootW = 1.3 * near * SHOOT_POS[ROLE_OF[pos0]] * longSkill * (1 + 0.1 * m + 0.16 * D.lv.m) * (dG > 18 ? 1 - D.lv.line * 0.25 : 1);
     }
     const crossW = prog > 70 && (this.ball.y < 15 || this.ball.y > PITCH_W - 15) ? 1.6 * (this.attr(car, 'crossing') / this.base) * (1 + 0.1 * m) : 0;
-    const dribbleW = (pressure > 0.25 ? 0.5 : 0.25) * DRIBBLE_POS[pos0] * (this.attr(car, 'dribbling') / this.base) ** 2 * (prog > 55 ? 1.25 : 0.7);
+    const dribbleW = (pressure > 0.25 ? 0.5 : 0.25) * DRIBBLE_POS[ROLE_OF[pos0]] * (this.attr(car, 'dribbling') / this.base) ** 2 * (prog > 55 ? 1.25 : 0.7);
     const carryW = pressure < 0.3 ? 1.1 + (prog < 80 ? 0.4 : 0) : 0.15;
-    const passW = 2.4 + (pos0 === 'CB' || pos0 === 'DM' || pos0 === 'CM' ? 0.9 : 0) + A.lv.pass * -0.3;
-    const clearW = (prog < 24 && pressure > 0.55 && (pos0 === 'CB' || pos0 === 'FB' || pos0 === 'DM') ? 1.4 + A.lv.pass * 0.6 : 0) + (m < 0 && prog < 36 && pos0 !== 'ST' ? -m * 0.9 : 0);
+    const passW = 2.4 + (pos0 === 'CB' || pos0 === 'CDM' || pos0 === 'CM' ? 0.9 : 0) + A.lv.pass * -0.3;
+    const clearW = (prog < 24 && pressure > 0.55 && (pos0 === 'CB' || ROLE_OF[pos0] === 'FB' || pos0 === 'CDM') ? 1.4 + A.lv.pass * 0.6 : 0) + (m < 0 && prog < 36 && pos0 !== 'ST' ? -m * 0.9 : 0);
 
     const central0 = Math.abs(this.ball.y - PITCH_W / 2);
     // a challenge that goes wrong: pressing teams give away more fouls
@@ -878,7 +879,7 @@ export class MatchEngine {
       // an outfielder goes in goal unless a keeper comes on
       const players = (this as unknown as { _players: Record<number, Player> })._players;
       const benchGk = team.bench.find((id) => players[id]?.position === 'GK');
-      const victim = [...team.onPitch].filter((o) => o.slot.pos === 'ST' || o.slot.pos === 'AM' || o.slot.pos === 'W').pop();
+      const victim = [...team.onPitch].filter((o) => ['ST', 'AM', 'W'].includes(ROLE_OF[o.slot.pos])).pop();
       if (benchGk !== undefined && victim && team.subsUsed < MAX_SUBS && (!team.setup.user || this.autoUser)) {
         this.substitute(team.idx, victim.pid, benchGk);
         const gk = team.onPitch.find((o) => o.pid === benchGk);
@@ -998,7 +999,7 @@ export class MatchEngine {
     if (assist) assist.rt += 0.55;
     const gk = this.gk(D);
     if (gk) gk.rt -= 0.25;
-    for (const op of D.onPitch) if (op.slot.pos === 'CB' || op.slot.pos === 'FB') op.rt -= 0.08;
+    for (const op of D.onPitch) if (op.slot.pos === 'CB' || ROLE_OF[op.slot.pos] === 'FB') op.rt -= 0.08;
     this.goals.push({ minute: this.minuteNow(), clubId: A.setup.clubId, scorerId: scorer.pid, assistId: assist?.pid ?? null, penalty: o.penalty || undefined });
     const kind = o.penalty ? 'penaltyGoal' : o.freeKick ? 'freeKickGoal' : o.header ? 'header' : assist ? 'goalAssist' : 'goal';
     this.event('goal', line(this.rng, kind, { a: this.name(scorer), b: assist ? this.name(assist) : '', t: A.setup.name }), { team: A.idx, pid: scorer.pid, pid2: assist?.pid });
@@ -1114,7 +1115,7 @@ export class MatchEngine {
         playerStats[op.pid] = op.st;
         if (mins < 10 && op.on > 0) continue;
         let r = 6.1 + op.rt + clamp(gf - ga, -3, 3) * 0.15;
-        if (ga === 0 && (op.slot.pos === 'GK' || op.slot.pos === 'CB' || op.slot.pos === 'FB') && mins >= 60) r += 0.45;
+        if (ga === 0 && (op.slot.pos === 'GK' || op.slot.pos === 'CB' || ROLE_OF[op.slot.pos] === 'FB') && mins >= 60) r += 0.45;
         r += this.rng.normal(0, 0.2);
         ratings[op.pid] = Math.round(clamp(r, 3, 10) * 10) / 10;
       }

@@ -1,6 +1,7 @@
 import { playersOf } from './roster';
 import { FORMATIONS } from './formations';
 import { ratingAt } from './ratings';
+import { ROLE_OF, type RoleGroup } from './types';
 import type { FormationId, GameState, Player, Position } from './types';
 
 export interface Lineup {
@@ -21,7 +22,7 @@ export function selectionScore(p: Player, pos: Position): number {
 }
 
 // Fill the scarcest/most specialised positions first
-const FILL_ORDER: Position[] = ['GK', 'CB', 'ST', 'FB', 'DM', 'W', 'AM', 'CM'];
+const FILL_ORDER: Position[] = ['GK', 'CB', 'ST', 'LB', 'RB', 'CDM', 'LW', 'RW', 'LM', 'RM', 'CF', 'CAM', 'CM'];
 
 /** Pick the best available XI and bench for a formation (used by AI and "auto pick"). */
 export function autoSelect(state: GameState, clubId: number, formation: FormationId, benchSize = 7): Lineup {
@@ -61,9 +62,9 @@ export interface TeamStrength {
   avg: number;
 }
 
-const ATT_W: Record<Position, number> = { GK: 0, CB: 0.1, FB: 0.3, DM: 0.2, CM: 0.5, AM: 0.9, W: 0.8, ST: 1 };
-const MID_W: Record<Position, number> = { GK: 0, CB: 0.1, FB: 0.3, DM: 0.8, CM: 1, AM: 0.8, W: 0.5, ST: 0.2 };
-const DEF_W: Record<Position, number> = { GK: 1.4, CB: 1, FB: 0.8, DM: 0.8, CM: 0.4, AM: 0.15, W: 0.2, ST: 0.1 };
+const ATT_W: Record<RoleGroup, number> = { GK: 0, CB: 0.1, FB: 0.3, DM: 0.2, CM: 0.5, AM: 0.9, W: 0.8, ST: 1 };
+const MID_W: Record<RoleGroup, number> = { GK: 0, CB: 0.1, FB: 0.3, DM: 0.8, CM: 1, AM: 0.8, W: 0.5, ST: 0.2 };
+const DEF_W: Record<RoleGroup, number> = { GK: 1.4, CB: 1, FB: 0.8, DM: 0.8, CM: 0.4, AM: 0.15, W: 0.2, ST: 0.1 };
 
 /** Effective rating of a player on the day (fitness, sharpness, morale). */
 export function matchRating(p: Player, pos: Position): number {
@@ -81,9 +82,10 @@ export function teamStrength(state: GameState, lineup: Lineup): TeamStrength {
     const id = lineup.starters[i];
     const p = id >= 0 ? state.players[id] : undefined;
     const r = p ? matchRating(p, s.pos) : 15; // empty slot is a disaster
-    a += r * ATT_W[s.pos]; aw += ATT_W[s.pos];
-    m += r * MID_W[s.pos]; mw += MID_W[s.pos];
-    d += r * DEF_W[s.pos]; dw += DEF_W[s.pos];
+    const g = ROLE_OF[s.pos];
+    a += r * ATT_W[g]; aw += ATT_W[g];
+    m += r * MID_W[g]; mw += MID_W[g];
+    d += r * DEF_W[g]; dw += DEF_W[g];
     sum += r; n++;
   });
   return { att: a / aw, mid: m / mw, def: d / dw, avg: sum / n };

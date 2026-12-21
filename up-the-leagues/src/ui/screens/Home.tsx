@@ -50,20 +50,27 @@ export function HomeScreen() {
   return (
     <div className="screen home">
       {next && (
-        <Card className="next-match" title={today ? 'Match day' : 'Next match'} right={<span className="muted">{formatDate(state.season, next.day, true)}</span>}>
-          <div className="nm-comp">{compLabel(state, next)}</div>
-          <div className="nm-teams">
-            <div className="nm-team" onClick={() => nav.push({ type: 'club', id: next.home })}>
-              <Crest club={state.clubs[next.home]} size={52} />
-              <span>{state.clubs[next.home].name}</span>
-            </div>
-            <div className="nm-v">{next.neutral ? 'N' : 'v'}</div>
-            <div className="nm-team" onClick={() => nav.push({ type: 'club', id: next.away })}>
-              <Crest club={state.clubs[next.away]} size={52} />
-              <span>{state.clubs[next.away].name}</span>
-            </div>
+        <section className="board" aria-label={today ? 'Match day' : 'Next match'}>
+          <div className="board-top">
+            <strong>{today ? 'Match day' : 'Next match'}</strong>
+            <span>{formatDate(state.season, next.day, true)}</span>
           </div>
-        </Card>
+          <div className="board-teams">
+            {[next.home, next.away].map((id, i) => {
+              const c = state.clubs[id];
+              const lp = next.comp === 'league' ? table.findIndex((r) => r.clubId === id) + 1 : 0;
+              return (
+                <button key={id} className="board-team" onClick={() => nav.push({ type: 'club', id })} style={{ gridColumn: i === 0 ? 1 : 3 }}>
+                  <Crest club={c} size={64} />
+                  <b>{c.name}</b>
+                  <small>{lp > 0 && row?.p ? `${ordinal(lp)} in the table` : i === 0 ? 'Home' : 'Away'}</small>
+                </button>
+              );
+            })}
+            <div className="board-v" style={{ gridColumn: 2, gridRow: 1 }}>{next.neutral ? 'N' : 'v'}</div>
+          </div>
+          <div className="board-foot">{compLabel(state, next)} · {next.neutral ? 'Neutral ground' : state.clubs[next.home].stadium.name}</div>
+        </section>
       )}
       {!next && state.offseason && (
         <Card title={`${seasonLabel(state.season)} is over`}>

@@ -45,7 +45,7 @@ export function seasonAwards(state: GameState, champions: number[], overachiever
       a.manager = { name: m?.name ?? 'Interim manager', clubId: club.id, clubName: club.name, detail: mClub === champions[tier] ? 'champions' : 'beat all expectations' };
     }
     // team of the season (4-4-2 by average rating)
-    const slots: [Player['position'][], number][] = [[['GK'], 1], [['FB'], 2], [['CB'], 2], [['DM', 'CM'], 2], [['W', 'AM'], 2], [['ST'], 2]];
+    const slots: [Player['position'][], number][] = [[['GK'], 1], [['LB'], 1], [['RB'], 1], [['CB'], 2], [['CDM', 'CM', 'CAM'], 2], [['LM', 'LW'], 1], [['RM', 'RW'], 1], [['ST', 'CF'], 2]];
     const used = new Set<number>();
     a.team = [];
     for (const [poss, n] of slots) {

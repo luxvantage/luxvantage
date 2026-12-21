@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TIER_NAMES } from '../../game/config';
 import { formatMoney } from '../../game/economy';
 import { seasonLabel } from '../../game/fixtures';
@@ -10,7 +11,7 @@ import { useGame } from '../store';
 import { PlayerRow, sortPlayers } from './Squad';
 import { ordinal } from '../../game/season';
 
-export function ClubScreen({ id, own }: { id: number; own?: boolean }) {
+export function ClubScreen({ id, own, afterHead }: { id: number; own?: boolean; afterHead?: ReactNode }) {
   const state = useGame();
   const nav = useNav();
   const club = state.clubs[id];
@@ -31,6 +32,7 @@ export function ClubScreen({ id, own }: { id: number; own?: boolean }) {
           <span>{club.nickname} · est. {club.founded}</span>
         </div>
       </div>
+      {afterHead}
 
       <Card title="Overview">
         <div className="kv-grid">

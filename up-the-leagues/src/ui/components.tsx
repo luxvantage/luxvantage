@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { attrBand } from '../game/ratings';
-import type { Fixture, GameState, Player, Position } from '../game/types';
+import { POSITION_NAMES, type Fixture, type GameState, type Player, type Position } from '../game/types';
 import { Crest } from './Crest';
 import { useNav } from './nav';
 
@@ -61,7 +61,7 @@ export function Ovr({ value, small }: { value: number; small?: boolean }) {
 }
 
 export function Pos({ pos, dim }: { pos: Position; dim?: boolean }) {
-  return <span className={`pos pos-${pos} ${dim ? 'dim' : ''}`}>{pos}</span>;
+  return <span className={`pos pos-${pos} ${dim ? 'dim' : ''}`} title={POSITION_NAMES[pos] ?? pos}>{pos}</span>;
 }
 
 export function FormDots({ form }: { form: string[] }) {

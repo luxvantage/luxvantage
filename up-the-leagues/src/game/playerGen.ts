@@ -4,6 +4,7 @@ import { playerValue, wageFor } from './economy';
 import { personName } from './names';
 import { POSITION_WEIGHTS, computeOverall, ratingFor } from './ratings';
 import { clamp, type Rng } from './rng';
+import { ROLE_OF } from './types';
 import {
   ALL_ATTRS, GK_ATTRS, MENTAL_ATTRS, PHYSICAL_ATTRS,
   type AttrKey, type Attributes, type GameState, type Personality, type Player, type Position, type SeasonStats,
@@ -11,13 +12,18 @@ import {
 
 const RELATED: Record<Position, Position[]> = {
   GK: [],
-  CB: ['FB', 'DM'],
-  FB: ['CB', 'W', 'DM'],
-  DM: ['CM', 'CB'],
-  CM: ['DM', 'AM'],
-  AM: ['CM', 'W', 'ST'],
-  W: ['AM', 'FB', 'ST'],
-  ST: ['AM', 'W'],
+  CB: ['CDM', 'LB', 'RB'],
+  LB: ['RB', 'LM', 'CB'],
+  RB: ['LB', 'RM', 'CB'],
+  CDM: ['CM', 'CB'],
+  CM: ['CDM', 'CAM'],
+  LM: ['LW', 'RM', 'LB', 'CM'],
+  RM: ['RW', 'LM', 'RB', 'CM'],
+  CAM: ['CM', 'CF', 'LW', 'RW'],
+  LW: ['LM', 'RW', 'CAM', 'ST'],
+  RW: ['RM', 'LW', 'CAM', 'ST'],
+  CF: ['ST', 'CAM'],
+  ST: ['CF', 'LW', 'RW'],
 };
 
 const GK_USEFUL_OUTFIELD: AttrKey[] = ['positioning', 'decisions', 'composure', 'agility', 'leadership', 'strength'];
@@ -122,7 +128,7 @@ export function generatePlayer(state: GameState, rng: Rng, o: PlayerGenOptions):
       expires: o.season + (o.youth ? rng.int(1, 3) : rng.int(0, o.age >= 33 ? 1 : o.age >= 30 ? 2 : 4)),
       releaseClause: rng.chance(0.15) ? null : null,
       appBonus: Math.round(wage * 0.1),
-      goalBonus: o.position === 'ST' || o.position === 'AM' || o.position === 'W' ? Math.round(wage * 0.2) : 0,
+      goalBonus: ['ST', 'AM', 'W'].includes(ROLE_OF[o.position]) ? Math.round(wage * 0.2) : 0,
     },
     squadNumber: 0,
     youth: !!o.youth,

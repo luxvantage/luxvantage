@@ -165,7 +165,7 @@ export function userLineup(state: GameState): Lineup & { setPieces: SetPieces; i
 /** Fit a set of players into a formation's slots (best fit first). */
 export function fitToFormation(players: Player[], formation: FormationId): number[] {
   const slots = FORMATIONS[formation];
-  const order: Position[] = ['GK', 'CB', 'ST', 'FB', 'DM', 'W', 'AM', 'CM'];
+  const order: Position[] = ['GK', 'CB', 'ST', 'LB', 'RB', 'CDM', 'LW', 'RW', 'LM', 'RM', 'CF', 'CAM', 'CM'];
   const idx = slots.map((s, i) => ({ s, i })).sort((a, b) => order.indexOf(a.s.pos) - order.indexOf(b.s.pos));
   const out = new Array(slots.length).fill(-1);
   const used = new Set<number>();

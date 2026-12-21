@@ -1,3 +1,4 @@
+import { migrateState } from '../game/migrate';
 import type { GameState } from '../game/types';
 import type { HallOfFameEntry } from '../game/career';
 import { TIER_NAMES } from '../game/config';
@@ -73,7 +74,7 @@ export async function saveGame(slot: number, state: GameState): Promise<void> {
 
 export async function loadGame(slot: number): Promise<GameState | null> {
   const s = await tx<GameState>(['state'], 'readonly', (t) => t.objectStore('state').get(slot));
-  return s ?? null;
+  return s ? migrateState(s) : null;
 }
 
 export async function deleteSlot(slot: number): Promise<void> {

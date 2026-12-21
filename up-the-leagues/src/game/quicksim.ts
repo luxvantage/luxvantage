@@ -2,6 +2,7 @@ import { MATCH } from './config';
 import { FORMATIONS } from './formations';
 import { clamp, type Rng } from './rng';
 import { matchRating, teamStrength, type Lineup } from './squad';
+import { ROLE_OF, type RoleGroup } from './types';
 import type { CardEvent, Fixture, GameState, GoalEvent, MatchResult, Player, Position } from './types';
 
 export interface Participant {
@@ -17,9 +18,9 @@ export interface SimOutput {
   participants: Participant[];
 }
 
-const SCORE_W: Record<Position, number> = { GK: 0, CB: 0.55, FB: 0.45, DM: 0.6, CM: 1.4, AM: 2.8, W: 2.6, ST: 5 };
-const ASSIST_W: Record<Position, number> = { GK: 0.05, CB: 0.4, FB: 1.2, DM: 0.9, CM: 1.8, AM: 2.6, W: 2.4, ST: 1.4 };
-const CARD_W: Record<Position, number> = { GK: 0.2, CB: 1.6, FB: 1.3, DM: 1.8, CM: 1.1, AM: 0.6, W: 0.6, ST: 0.7 };
+const SCORE_W: Record<RoleGroup, number> = { GK: 0, CB: 0.55, FB: 0.45, DM: 0.6, CM: 1.4, AM: 2.8, W: 2.6, ST: 5 };
+const ASSIST_W: Record<RoleGroup, number> = { GK: 0.05, CB: 0.4, FB: 1.2, DM: 0.9, CM: 1.8, AM: 2.6, W: 2.4, ST: 1.4 };
+const CARD_W: Record<RoleGroup, number> = { GK: 0.2, CB: 1.6, FB: 1.3, DM: 1.8, CM: 1.1, AM: 0.6, W: 0.6, ST: 0.7 };
 
 export const INJURY_TYPES: { name: string; min: number; max: number; w: number }[] = [
   { name: 'Bruised ankle', min: 3, max: 8, w: 20 },
@@ -81,12 +82,12 @@ function onPitchAt(side: Side, minute: number) {
 
 function pickScorer(rng: Rng, side: Side, minute: number) {
   const on = onPitchAt(side, minute);
-  return rng.weighted(on, on.map((x) => SCORE_W[x.pos] * Math.pow(x.p.attrs.finishing / 50, 2) * (x.pos === 'CB' ? x.p.attrs.heading / 60 : 1)));
+  return rng.weighted(on, on.map((x) => SCORE_W[ROLE_OF[x.pos]] * Math.pow(x.p.attrs.finishing / 50, 2) * (x.pos === 'CB' ? x.p.attrs.heading / 60 : 1)));
 }
 
 function pickAssister(rng: Rng, side: Side, minute: number, exclude: number) {
   const on = onPitchAt(side, minute).filter((x) => x.p.id !== exclude);
-  return rng.weighted(on, on.map((x) => ASSIST_W[x.pos] * Math.pow((x.p.attrs.passing + x.p.attrs.vision + x.p.attrs.crossing) / 150, 2)));
+  return rng.weighted(on, on.map((x) => ASSIST_W[ROLE_OF[x.pos]] * Math.pow((x.p.attrs.passing + x.p.attrs.vision + x.p.attrs.crossing) / 150, 2)));
 }
 
 /** Expected goals for each side from team strengths. */
@@ -169,7 +170,7 @@ export function simulateQuick(
     for (let i = 0; i < yellows; i++) {
       const minute = rng.int(5, endMinute);
       const on = onPitchAt(side, minute);
-      const x = rng.weighted(on, on.map((o) => CARD_W[o.pos] * (1.4 - o.p.attrs.tackling / 200)));
+      const x = rng.weighted(on, on.map((o) => CARD_W[ROLE_OF[o.pos]] * (1.4 - o.p.attrs.tackling / 200)));
       if (booked.has(x.p.id)) {
         if (rng.chance(0.25)) { cards.push({ minute, clubId: side.clubId, playerId: x.p.id, red: true }); x.off = minute; }
         continue;
@@ -180,7 +181,7 @@ export function simulateQuick(
     if (rng.chance(0.035)) {
       const minute = rng.int(10, endMinute);
       const on = onPitchAt(side, minute);
-      const x = rng.weighted(on, on.map((o) => CARD_W[o.pos]));
+      const x = rng.weighted(on, on.map((o) => CARD_W[ROLE_OF[o.pos]]));
       cards.push({ minute, clubId: side.clubId, playerId: x.p.id, red: true });
       x.off = minute;
     }
@@ -212,7 +213,7 @@ export function simulateQuick(
         else if (g.clubId === side.clubId && g.scorerId === x.p.id) r += 0.95;
         if (g.clubId === side.clubId && g.assistId === x.p.id) r += 0.5;
       }
-      if (ga === 0 && (x.pos === 'GK' || x.pos === 'CB' || x.pos === 'FB')) r += 0.5;
+      if (ga === 0 && (x.pos === 'GK' || x.pos === 'CB' || ROLE_OF[x.pos] === 'FB')) r += 0.5;
       if (x.pos === 'GK') r -= ga * 0.2;
       for (const c of cards) if (c.playerId === x.p.id) r -= c.red ? 1.5 : 0.25;
       ratings[x.p.id] = Math.round(clamp(r, 3, 10) * 10) / 10;

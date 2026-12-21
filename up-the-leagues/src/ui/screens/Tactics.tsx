@@ -112,7 +112,7 @@ export function TacticsScreen() {
         </div>
       )}
 
-      <div className="tac-pitch" style={{ ['--kit' as string]: club.colors.primary, ['--kit2' as string]: club.colors.secondary }}>
+      <div className="tac-pitch" style={{ ['--kit' as string]: club.colors.primary, ['--kit2' as string]: kitInk(club.colors.primary, club.colors.secondary) }}>
         <div className="tp-lines"><i className="tp-half" /><i className="tp-circle" /><i className="tp-box top" /><i className="tp-box bottom" /></div>
         {slots.map((s, i) => {
           const id = t.starters[i];
@@ -202,4 +202,17 @@ function SelRow({ k, p, sel, onDown }: { k: string; p: Player; sel: boolean; onD
       {iss.length > 0 && <span className="sr-warn" title={iss.map((x) => ISSUE_LABEL[x]).join(', ')}>!</span>}
     </div>
   );
+}
+
+/** Shirt-number colour: the club's second colour when it reads well on the shirt, otherwise black or white. */
+function kitInk(shirt: string, second: string): string {
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const ls = lum(shirt);
+  if (ratio(ls, lum(second)) >= 4.5) return second;
+  return ratio(ls, 0) >= ratio(ls, 1) ? '#000' : '#fff';
 }

@@ -1,3 +1,4 @@
+import { POSITIONS } from '../src/game/types';
 import { describe, expect, it } from 'vitest';
 import { CLUBS_PER_TIER, MIN_SQUAD, TIER_COUNT } from '../src/game/config';
 import { computeOverall, ratingFor } from '../src/game/ratings';
@@ -68,7 +69,7 @@ describe('position-weighted overall', () => {
 
   it('generates attributes that hit the requested overall', () => {
     const rng = Rng.fromSeed(7);
-    for (const pos of ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'] as const) {
+    for (const pos of POSITIONS) {
       for (const target of [40, 60, 80]) {
         const ovr = computeOverall(generateAttributes(rng, pos, target, 26), pos);
         expect(Math.abs(ovr - target)).toBeLessThanOrEqual(2);

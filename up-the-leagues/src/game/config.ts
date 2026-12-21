@@ -25,7 +25,7 @@ export const TIERS: TierConfig[] = [
   { ratingMean: 45, capacity: [1500, 6000], balance: [60_000, 450_000], reputation: [10, 30], facilities: [1, 3] },
 ];
 
-export const SQUAD_TEMPLATE: Record<string, number> = { GK: 3, CB: 4, FB: 4, DM: 2, CM: 3, AM: 2, W: 3, ST: 3 };
+export const SQUAD_TEMPLATE: Record<string, number> = { GK: 3, LB: 2, CB: 4, RB: 2, CDM: 2, CM: 3, LM: 1, RM: 1, CAM: 1, LW: 1, RW: 1, CF: 1, ST: 2 };
 export const MIN_SQUAD = 22;
 export const MAX_SQUAD = 30;
 

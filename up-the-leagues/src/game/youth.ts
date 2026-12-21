@@ -9,6 +9,7 @@ import { addMessage } from './inbox';
 import { generatePlayer } from './playerGen';
 import { Rng, clamp } from './rng';
 import { staffEffects } from './staff';
+import { ROLE_OF } from './types';
 import type { GameState, Player, Position } from './types';
 
 export interface YouthFixture { id: number; day: number; home: number; away: number; hg?: number; ag?: number; scorers?: number[] }
@@ -185,7 +186,7 @@ export function playYouthDay(state: GameState, rng: Rng) {
     f.scorers = [];
     const pickScorer = (xs: Player[]) => {
       if (!xs.length) return;
-      const w = xs.map((p) => (p.position === 'ST' ? 5 : p.position === 'AM' || p.position === 'W' ? 3 : p.position === 'GK' ? 0.05 : 1));
+      const w = xs.map((p) => (ROLE_OF[p.position] === 'ST' ? 5 : ROLE_OF[p.position] === 'AM' || ROLE_OF[p.position] === 'W' ? 3 : p.position === 'GK' ? 0.05 : 1));
       const p = rng.weighted(xs, w);
       f.scorers!.push(p.id);
       (p.ystats ??= { apps: 0, goals: 0 }).goals++;
