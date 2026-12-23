@@ -6,13 +6,17 @@ import { PITCH_L, PITCH_W, slotTarget, type Vec } from '../../game/engine/shape'
 
 export type Speed = 1 | 2 | 4;
 
-/** game seconds per real second */
+/** game seconds per real second, before pacing (relative feel: chances slow, quiet spells fast) */
 const RATE = {
-  highlight: 4,
-  stopHighlight: 16,
-  goalStop: 18,
-  quiet: 48,
+  highlight: 12,
+  stopHighlight: 48,
+  goalStop: 54,
+  quiet: 144,
 };
+
+/** A watched 90 minutes (≈6000 game seconds with stoppage time) lasts about this many real seconds at 1x. */
+export const MATCH_REAL_SECONDS = 90;
+const GAME_PER_REAL = 6000 / MATCH_REAL_SECONDS;
 
 export interface DotState { pid: number; team: 0 | 1; num: number; gk: boolean; pos: Vec; hasBall: boolean }
 
@@ -29,9 +33,19 @@ export class Playback {
   private disp = new Map<number, Vec>();
   private evIdx = 0;
   done = false;
+  /** real seconds watched, multiplied by the speed setting */
+  private watched = 0;
+  private vtStart = 0;
 
   constructor(readonly engine: MatchEngine) {
     this.next();
+    this.vtStart = this.vt;
+  }
+
+  /** Speeds play up when behind the 90-second schedule and slows it when ahead. */
+  private pace() {
+    const target = this.vtStart + this.watched * GAME_PER_REAL;
+    return Math.min(40, Math.max(0.35, 2 ** ((target - this.vt) / 240)));
   }
 
   private next() {
@@ -59,13 +73,14 @@ export class Playback {
     while (budget > 0 && !this.done && guard++ < 200) {
       const c = this.chain!;
       const a = this.actionAt(this.vt);
-      const rate = this.rateFor(c, a) * speed;
+      const rate = this.rateFor(c, a) * speed * this.pace();
       const end = a ? Math.min(c.end, a.t + a.dur) : c.end;
       const need = (end - this.vt) / rate;
       const step = Math.min(budget, Math.max(need, 0));
       const dtSim = step * rate;
       this.vt += dtSim;
       budget -= step;
+      this.watched += step * speed;
       this.moveDots(dtSim);
       // events up to now
       while (this.evIdx < c.events.length && c.events[this.evIdx].t <= this.vt + 1e-6) {

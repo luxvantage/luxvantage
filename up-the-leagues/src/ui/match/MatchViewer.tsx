@@ -121,7 +121,7 @@ export function MatchViewerScreen() {
               {([1, 2, 4] as Speed[]).map((s) => <button key={s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)}>{s}x</button>)}
             </div>
             <button className="btn small" onClick={() => { setPaused(true); setPanel('subs'); }}>Changes</button>
-            <button className="btn small ghost" onClick={() => { onEvents(pb.skipToEnd()); setPaused(false); }}>Skip ⏭</button>
+            <button className="btn small ghost" disabled={finishing} onClick={() => { setPaused(true); setPanel(null); pb.skipToEnd(); void finish(); }}>{finishing ? 'Saving…' : 'Skip ⏭'}</button>
           </>
         ) : (
           <button className="btn primary big" disabled={finishing} onClick={finish}>{finishing ? 'Saving…' : 'Match report & results'}</button>
