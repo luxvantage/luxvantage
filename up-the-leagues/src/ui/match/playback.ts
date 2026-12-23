@@ -16,7 +16,7 @@ const RATE = {
 
 /** A watched 90 minutes (≈6000 game seconds with stoppage time) lasts about this many real seconds at 1x. */
 export const MATCH_REAL_SECONDS = 90;
-const GAME_PER_REAL = 6000 / MATCH_REAL_SECONDS;
+const GAME_PER_REAL = 6300 / MATCH_REAL_SECONDS;
 
 export interface DotState { pid: number; team: 0 | 1; num: number; gk: boolean; pos: Vec; hasBall: boolean }
 
@@ -36,6 +36,7 @@ export class Playback {
   /** real seconds watched, multiplied by the speed setting */
   private watched = 0;
   private vtStart = 0;
+  private paceS = 1;
 
   constructor(readonly engine: MatchEngine) {
     this.next();
@@ -43,9 +44,11 @@ export class Playback {
   }
 
   /** Speeds play up when behind the 90-second schedule and slows it when ahead. */
-  private pace() {
+  private pace(realDt: number) {
     const target = this.vtStart + this.watched * GAME_PER_REAL;
-    return Math.min(40, Math.max(0.35, 2 ** ((target - this.vt) / 240)));
+    const want = Math.min(4, Math.max(0.4, 2 ** ((target - this.vt) / 240)));
+    this.paceS += (want - this.paceS) * Math.min(1, realDt * 0.8);
+    return this.paceS;
   }
 
   private next() {
@@ -68,20 +71,23 @@ export class Playback {
   /** Advance by `dt` real seconds. Returns the events that happened. */
   update(dt: number, speed: Speed): MatchEvent[] {
     const out: MatchEvent[] = [];
-    let budget = Math.min(dt, 0.25);
+    let budget = Math.min(dt, 0.1);
+    const pace = this.pace(budget);
+    let simLeft = 2.2 * speed; // never more than this much match time in one frame, so nothing teleports
     let guard = 0;
     while (budget > 0 && !this.done && guard++ < 200) {
       const c = this.chain!;
       const a = this.actionAt(this.vt);
-      const rate = this.rateFor(c, a) * speed * this.pace();
+      const rate = this.rateFor(c, a) * speed * pace;
       const end = a ? Math.min(c.end, a.t + a.dur) : c.end;
       const need = (end - this.vt) / rate;
-      const step = Math.min(budget, Math.max(need, 0));
+      const step = Math.min(budget, Math.max(need, 0), simLeft / rate);
       const dtSim = step * rate;
+      simLeft -= dtSim;
       this.vt += dtSim;
       budget -= step;
       this.watched += step * speed;
-      this.moveDots(dtSim);
+      this.moveDots(dtSim, step * speed);
       // events up to now
       while (this.evIdx < c.events.length && c.events[this.evIdx].t <= this.vt + 1e-6) {
         const e = c.events[this.evIdx++];
@@ -95,6 +101,7 @@ export class Playback {
         this.next();
       }
       if (need <= 0 && step === 0) budget -= 0.001;
+      if (simLeft <= 1e-6) break;
     }
     this.updateBall();
     this.clock = this.engine.finished && this.done ? 'FT' : this.clockAt(this.vt);
@@ -146,9 +153,10 @@ export class Playback {
     else this.holder = null;
   }
 
-  private moveDots(dtSim: number) {
+  private moveDots(dtSim: number, realDt: number) {
     const a = this.actionAt(this.vt);
-    const maxStep = Math.max(0.4, 7.5 * dtSim);
+    // players run at most ~7.5 m per match second and ~60 m per real second on screen
+    const maxStep = Math.max(0.05, Math.min(7.5 * dtSim, 60 * realDt));
     this.updateBall();
     for (const team of this.engine.teams) {
       const opts = { inPossession: team.idx === this.possTeam, mentality: team.lv.m, line: team.lv.line };
