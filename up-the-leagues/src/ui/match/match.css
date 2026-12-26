@@ -95,3 +95,18 @@
 .rating-line.is-motm { background: rgba(251,191,36,0.15); border-radius: 6px; }
 .rating-line b { text-align: right; }
 .rl-g, .rl-a { font-style: normal; font-size: 10px; }
+
+/* Goal popup: sits over the pitch, a cached picture plus a CSS celebration (no live 3D). */
+.goal-pop { position: fixed; left: 50%; top: 34%; z-index: 80; display: flex; align-items: center; gap: 12px;
+  background: var(--chalk); color: var(--pitch); border-radius: 18px; padding: 6px 18px 6px 6px; max-width: calc(100vw - 32px);
+  box-shadow: 0 14px 34px rgba(0,0,0,0.5); border: 3px solid var(--accent); pointer-events: auto;
+  transform: translateX(-50%); animation: goal-in 0.45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes goal-in { from { transform: translate(-50%, 30px) scale(0.6); opacity: 0; } to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+.goal-pop-pic { width: 84px; height: 84px; flex: none; border-radius: 14px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, #1f6b43, #0b3d24 70%); }
+.goal-pop-pic img { width: 100%; height: 100%; display: block; animation: goal-jump 0.6s ease-in-out 0.3s 3 alternate; }
+@keyframes goal-jump { from { transform: translateY(4px) scale(1); } to { transform: translateY(-6px) scale(1.06) rotate(-3deg); } }
+.goal-pop-text { display: flex; flex-direction: column; min-width: 0; }
+.goal-pop-text b { font-size: 30px; font-weight: 900; font-stretch: 72%; line-height: 1; }
+.goal-pop-text span { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .goal-pop, .goal-pop-pic img { animation: none; } }

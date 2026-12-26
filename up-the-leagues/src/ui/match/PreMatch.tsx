@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FORMATIONS } from '../../game/formations';
 import { getLineup, userFixtureToday } from '../../game/season';
 import { teamStrength } from '../../game/squad';
@@ -9,6 +9,7 @@ import { Crest } from '../Crest';
 import { useNav } from '../nav';
 import { compLabel } from '../screens/Home';
 import { useGame } from '../store';
+import { prepareGoalPictures } from './goalPictures';
 import { quickResult } from './liveMatch';
 import './match.css';
 
@@ -17,6 +18,13 @@ export function PreMatchScreen() {
   const nav = useNav();
   const [busy, setBusy] = useState(false);
   const f = userFixtureToday(state);
+  // get the goal-popup pictures ready while the manager reads the team news
+  useEffect(() => {
+    if (!f) return;
+    const opp = f.home === state.userClubId ? f.away : f.home;
+    const ids = (clubId: number) => { const lu = clubId === state.userClubId ? userLineup(state) : getLineup(state, clubId); return [...lu.starters, ...lu.bench]; };
+    return prepareGoalPictures(state, [{ clubId: state.userClubId, ids: ids(state.userClubId) }, { clubId: opp, ids: ids(opp) }]);
+  }, [f?.home, f?.away]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!f) return <div className="screen"><p className="empty">No match today.</p></div>;
   const t = ensureUserTactics(state);
   const oppId = f.home === state.userClubId ? f.away : f.home;

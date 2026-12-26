@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { appearanceFromSeed } from '../../game/appearance';
 import type { MatchEvent, OnPitch } from '../../game/engine/engine';
 import { FORMATION_IDS } from '../../game/formations';
 import { MAX_SUBS } from '../../game/tactics';
 import type { FormationId, TeamInstructions } from '../../game/types';
 import { Crest } from '../Crest';
 import { GoalPopup } from '../fx/Characters';
+import { scorerSpec } from './goalPictures';
 import { useNav } from '../nav';
 import { INSTRUCTION_ROWS } from '../screens/Tactics';
 import { StatLine } from '../screens/Results';
@@ -160,7 +160,7 @@ export function MatchViewerScreen() {
       {panel && !done && <ChangesPanel live={live} panel={panel} setPanel={setPanel} onClose={() => { setPanel(null); setPaused(false); force((x) => x + 1); }} />}
 
       {goal && goalPlayer && (
-        <GoalPopup key={goal.t} spec={{ appearance: appearanceFromSeed(goalPlayer.id), outfit: { kind: 'kit', primary: goalClub.colors.primary, secondary: goalClub.colors.secondary, number: goalPlayer.squadNumber, name: goalPlayer.last } }}
+        <GoalPopup key={goal.t} spec={scorerSpec(goalPlayer, goalClub)}
           title="GOAL!" subtitle={`${goalPlayer.first} ${goalPlayer.last} ${goal.clock}`} onDone={() => setGoal(null)} duration={2600} />
       )}
     </div>

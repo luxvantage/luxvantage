@@ -45,15 +45,29 @@ export function LiveCharacters({ specs, framing = 'full', spacing = 1.0, classNa
   return <canvas ref={canvas} className={`live3d ${className ?? ''}`} />;
 }
 
-/** Small popup with the scorer's 3D face celebrating. */
+/** The picture a goal popup shows; also used to prepare pictures before kick-off. */
+export const goalPictureSpec = (spec: CharacterSpec): CharacterSpec => ({ ...spec, mood: 'happy', pose: 'celebrate' });
+export const GOAL_PICTURE_SIZE = 96;
+
+/**
+ * Popup with the scorer celebrating. Uses a cached 3D picture (rendered once, ideally before
+ * kick-off) instead of a live 3D scene, so a goal never stalls the match on a phone.
+ */
 export function GoalPopup({ spec, title, subtitle, onDone, duration = 3800 }: { spec: CharacterSpec; title: string; subtitle: string; onDone: () => void; duration?: number }) {
+  const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(onDone, duration);
     return () => clearTimeout(t);
   }, [onDone, duration]);
+  useEffect(() => {
+    let alive = true;
+    portraits.get(goalPictureSpec(spec), 'bust', GOAL_PICTURE_SIZE).then((u) => alive && setSrc(u)).catch(() => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(spec)]);
   return (
-    <div className="goal-pop" onClick={onDone}>
-      <LiveCharacters specs={[{ ...spec, mood: 'happy' }]} framing="bust" pose="celebrate" className="goal-pop-3d" />
+    <div className="goal-pop" role="status" onClick={onDone}>
+      <span className="goal-pop-pic">{src ? <img src={src} alt="" draggable={false} /> : <i className="portrait-ph" />}</span>
       <div className="goal-pop-text">
         <b>{title}</b>
         <span>{subtitle}</span>
