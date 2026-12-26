@@ -8,15 +8,15 @@ export type Speed = 1 | 2 | 4;
 
 /** game seconds per real second, before pacing (relative feel: chances slow, quiet spells fast) */
 const RATE = {
-  highlight: 12,
-  stopHighlight: 48,
-  goalStop: 54,
-  quiet: 144,
+  highlight: 26,
+  stopHighlight: 60,
+  goalStop: 60,
+  quiet: 110,
 };
 
 /** A watched 90 minutes (≈6000 game seconds with stoppage time) lasts about this many real seconds at 1x. */
 export const MATCH_REAL_SECONDS = 90;
-const GAME_PER_REAL = 6300 / MATCH_REAL_SECONDS;
+const GAME_PER_REAL = 5900 / MATCH_REAL_SECONDS;
 
 export interface DotState { pid: number; team: 0 | 1; num: number; gk: boolean; pos: Vec; hasBall: boolean }
 
@@ -27,6 +27,8 @@ export class Playback {
   score: [number, number] = [0, 0];
   clock = "0'";
   ball: Vec = { x: PITCH_L / 2, y: PITCH_W / 2 };
+  /** where the ball is drawn: glides after `ball` so it never jumps across the pitch */
+  ballDisp: Vec = { x: PITCH_L / 2, y: PITCH_W / 2 };
   ballH = 0;
   possTeam: 0 | 1 = 0;
   private holder: number | null = null;
@@ -46,8 +48,8 @@ export class Playback {
   /** Speeds play up when behind the 90-second schedule and slows it when ahead. */
   private pace(realDt: number) {
     const target = this.vtStart + this.watched * GAME_PER_REAL;
-    const want = Math.min(4, Math.max(0.4, 2 ** ((target - this.vt) / 240)));
-    this.paceS += (want - this.paceS) * Math.min(1, realDt * 0.8);
+    const want = Math.min(2.2, Math.max(0.6, 2 ** ((target - this.vt) / 400)));
+    this.paceS += (want - this.paceS) * Math.min(1, realDt * 0.5);
     return this.paceS;
   }
 
@@ -104,6 +106,7 @@ export class Playback {
       if (simLeft <= 1e-6) break;
     }
     this.updateBall();
+    this.glideBall(Math.min(dt, 0.1), speed);
     this.clock = this.engine.finished && this.done ? 'FT' : this.clockAt(this.vt);
     return out;
   }
@@ -137,6 +140,14 @@ export class Playback {
     if (!c.highlight) return RATE.quiet;
     if (a?.kind === 'stop') return c.events.some((e) => e.kind === 'goal') ? RATE.goalStop : RATE.stopHighlight;
     return RATE.highlight;
+  }
+
+  private glideBall(realDt: number, speed: Speed) {
+    const max = 110 * realDt * Math.sqrt(speed);
+    const dx = this.ball.x - this.ballDisp.x, dy = this.ball.y - this.ballDisp.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= max) this.ballDisp = { ...this.ball };
+    else this.ballDisp = { x: this.ballDisp.x + (dx / d) * max, y: this.ballDisp.y + (dy / d) * max };
   }
 
   private updateBall() {

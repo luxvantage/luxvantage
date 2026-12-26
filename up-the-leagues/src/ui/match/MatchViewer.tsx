@@ -63,10 +63,10 @@ export function MatchViewerScreen() {
       if (c) {
         const r = c.getBoundingClientRect();
         const dpr = Math.min(2, window.devicePixelRatio || 1);
-        if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+        if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
         const ctx = c.getContext('2d')!;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawPitch(ctx, r.width, r.height, pb.dots(), pb.ball, pb.ballH, kits);
+        drawPitch(ctx, r.width, r.height, pb.dots(), pb.ballDisp, pb.ballH, kits);
       }
       raf = requestAnimationFrame(frame);
     };
